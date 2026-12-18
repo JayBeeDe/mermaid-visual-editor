@@ -756,7 +756,7 @@
             <button class="icon-btn" id="zoom-in-btn" title="Zoom in">+</button>
             <button class="icon-btn" id="fit-btn" title="Fit to view">Fit</button>
             <button class="icon-btn" id="center-btn" title="Center diagram">Center</button>
-            <button class="icon-btn" id="fullscreen-btn" title="Fullscreen">⛶</button>
+            <button class="icon-btn" id="fullscreen-btn" title="Fullscreen" aria-label="Fullscreen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
             <button class="icon-btn" id="reset-btn" title="Reset to template">Reset</button>
             <button class="icon-btn" id="download-svg-btn" title="Download SVG">SVG</button>
             <button class="icon-btn" id="download-png-btn" title="Download PNG">PNG</button>
@@ -7488,6 +7488,15 @@ document.addEventListener('keyup', (e) => {
 const canvasPane = canvasWrap.closest('.pane');
 const fsBtn = document.getElementById('fullscreen-btn');
 let cssFsActive = false;
+const FS_ENTER_ICON = fsBtn.innerHTML;
+const FS_EXIT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4"/></svg>';
+// Swap the icon and its label between "enter" and "exit" fullscreen.
+function setFsIcon(on) {
+  fsBtn.innerHTML = on ? FS_EXIT_ICON : FS_ENTER_ICON;
+  const label = on ? 'Exit fullscreen' : 'Fullscreen';
+  fsBtn.title = label;
+  fsBtn.setAttribute('aria-label', label);
+}
 
 function isNativeFs() {
   return document.fullscreenElement === canvasPane;
@@ -7496,7 +7505,7 @@ function enterCssFs() {
   cssFsActive = true;
   canvasPane.classList.add('fullscreen');
   document.body.classList.add('has-fullscreen');
-  fsBtn.textContent = '✕';
+  setFsIcon(true);
   setTimeout(fitToView, 60);
 }
 // If the modal was relocated into a fullscreen layer and we're leaving
@@ -7517,7 +7526,7 @@ function exitCssFs() {
   cssFsActive = false;
   canvasPane.classList.remove('fullscreen');
   document.body.classList.remove('has-fullscreen');
-  fsBtn.textContent = '⛶';
+  setFsIcon(false);
   restoreModalHome();
   setTimeout(fitToView, 60);
 }
@@ -7529,7 +7538,7 @@ fsBtn.addEventListener('click', () => {
   }
   if (canvasPane.requestFullscreen) {
     canvasPane.requestFullscreen().then(() => {
-      fsBtn.textContent = '✕';
+      setFsIcon(true);
       setTimeout(fitToView, 80);
     }).catch(() => enterCssFs());
   } else {
@@ -7538,7 +7547,7 @@ fsBtn.addEventListener('click', () => {
 });
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) {
-    fsBtn.textContent = cssFsActive ? '✕' : '⛶';
+    setFsIcon(cssFsActive);
     restoreModalHome();
     setTimeout(fitToView, 60);
   }
