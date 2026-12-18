@@ -90,6 +90,23 @@
   "main": "./extension.js",
   "activationEvents": [],
   "contributes": {
+    "languages": [
+      {
+        "id": "mermaid",
+        "aliases": [
+          "Mermaid",
+          "mermaid"
+        ],
+        "extensions": [
+          ".mmd",
+          ".mermaid"
+        ],
+        "icon": {
+          "light": "./media/icons/mmd_light.svg",
+          "dark": "./media/icons/mmd.svg"
+        }
+      }
+    ],
     "commands": [
       {
         "command": "mermaidVisualEditor.open",
