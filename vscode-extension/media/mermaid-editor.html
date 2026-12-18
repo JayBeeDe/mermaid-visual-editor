@@ -43,6 +43,52 @@
       --border-active: rgba(133, 183, 235, 0.6);
     }
   }
+  /* Inside VS Code (its webview puts a vscode-* class on <body>), the accent,
+     the field and panel lines and the text selection follow the color theme,
+     as in the fo extension: the accent is focusBorder, else the link color. */
+  body[class*="vscode-"] {
+    --accent: var(--vscode-focusBorder, var(--vscode-textLink-foreground, #0e70c0));
+    --text-info: var(--accent);
+    --border-active: var(--accent);
+    --bg-info: color-mix(in srgb, var(--accent) 18%, var(--bg));
+    --border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  }
+  body[class*="vscode-"] ::selection {
+    background: color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  body[class*="vscode-"] select {
+    border-color: var(--vscode-dropdown-border, var(--border));
+  }
+  body[class*="vscode-"] .modal-field input[type="text"],
+  body[class*="vscode-"] .modal-field textarea,
+  body[class*="vscode-"] .flist-row input[type="text"] {
+    border-color: var(--vscode-input-border, var(--border));
+  }
+  body[class*="vscode-"] select:hover { border-color: var(--accent); }
+  body[class*="vscode-"] :is(select, input[type="text"], textarea):focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  /* The open dropdown list: themed where the webview supports styling it. */
+  @supports (appearance: base-select) {
+    body[class*="vscode-"] select,
+    body[class*="vscode-"] ::picker(select) { appearance: base-select; }
+    body[class*="vscode-"] ::picker(select) {
+      background: var(--bg);
+      color: var(--text-primary);
+      border: 1px solid var(--vscode-dropdown-border, var(--accent));
+      border-radius: var(--radius-md);
+      padding: 4px;
+    }
+    body[class*="vscode-"] option { padding: 4px 8px; border-radius: 4px; }
+    body[class*="vscode-"] option:hover,
+    body[class*="vscode-"] option:focus-visible {
+      background: var(--bg-info);
+      outline: 1px solid var(--accent);
+      outline-offset: -1px;
+    }
+    body[class*="vscode-"] option::checkmark { color: var(--accent); }
+  }
   * { box-sizing: border-box; }
   html, body {
     height: 100%; margin: 0; padding: 0;
