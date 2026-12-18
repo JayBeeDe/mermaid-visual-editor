@@ -52,20 +52,17 @@
     font-size: 14px;
   }
   .app { height: 100vh; display: flex; flex-direction: column; }
-  .topbar {
-    padding: 10px 16px;
-    border-bottom: 0.5px solid var(--border);
-    background: var(--bg);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-shrink: 0;
-  }
-  .topbar h1 { margin: 0; font-size: 15px; font-weight: 500; display: inline-block; }
-  .topbar .sub { font-size: 12px; color: var(--text-secondary); margin-left: 8px; }
   .type-selector { display: flex; align-items: center; gap: 8px; }
   .type-selector label { font-size: 12px; color: var(--text-secondary); }
+  /* In the canvas toolbar: sized like the buttons around it. */
+  .header-actions .type-selector { gap: 6px; margin-left: 4px; }
+  .header-actions .type-selector label { font-size: 12px; }
+  .header-actions .type-selector select { padding: 3px 6px; font-size: 12px; }
+  /* The canvas toolbar wraps onto a second row in narrow panels. */
+  .canvas-pane > .pane-header { gap: 8px; }
+  .canvas-pane > .pane-header > .header-actions {
+    flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; min-width: 0;
+  }
   select {
     background: var(--bg);
     color: var(--text-primary);
@@ -311,7 +308,6 @@
     border-radius: 0;
     border: none;
   }
-  body.has-fullscreen .topbar,
   body.has-fullscreen .workspace > .pane.palette-pane,
   body.has-fullscreen .workspace > .splitter-v,
   body.has-fullscreen .workspace > .restore-strip,
@@ -732,31 +728,6 @@
 <body>
 
 <div class="app">
-  <div class="topbar">
-    <div>
-      <h1>Mermaid Visual Editor</h1>
-      <span class="sub">Drag to canvas/subgraph · drag between nodes · double-click to rename</span>
-    </div>
-    <div class="type-selector">
-      <label for="type">Diagram</label>
-      <select id="type">
-        <option value="flowchart">Flowchart</option>
-        <option value="sequence">Sequence</option>
-        <option value="class">Class</option>
-        <option value="state">State</option>
-        <option value="er">Entity-Relationship</option>
-        <option value="gantt">Gantt</option>
-        <option value="pie">Pie chart</option>
-        <option value="journey">User journey</option>
-        <option value="mindmap">Mindmap</option>
-        <option value="gitgraph">Git graph</option>
-        <option value="timeline">Timeline</option>
-        <option value="quadrant">Quadrant</option>
-      </select>
-      <a class="icon-btn" href="https://mermaid.js.org/intro/" target="_blank" rel="noopener">Docs ↗</a>
-    </div>
-  </div>
-
   <div class="workspace" id="workspace">
     <div class="pane palette-pane">
       <div class="pane-header">
@@ -774,7 +745,7 @@
     <div class="right-col" id="right-col">
       <div class="pane canvas-pane">
         <div class="pane-header">
-          <span>Canvas</span>
+          <span title="Drag to canvas/subgraph · drag between nodes · double-click to rename">Canvas</span>
           <div class="header-actions">
             <span class="status" id="status"></span>
             <button class="icon-btn" id="undo-btn" title="Undo  (⌘Z / Ctrl+Z)" disabled>↶</button>
@@ -789,6 +760,24 @@
             <button class="icon-btn" id="reset-btn" title="Reset to template">Reset</button>
             <button class="icon-btn" id="download-svg-btn" title="Download SVG">SVG</button>
             <button class="icon-btn" id="download-png-btn" title="Download PNG">PNG</button>
+            <div class="type-selector">
+              <label for="type">Diagram</label>
+              <select id="type">
+                <option value="flowchart">Flowchart</option>
+                <option value="sequence">Sequence</option>
+                <option value="class">Class</option>
+                <option value="state">State</option>
+                <option value="er">Entity-Relationship</option>
+                <option value="gantt">Gantt</option>
+                <option value="pie">Pie chart</option>
+                <option value="journey">User journey</option>
+                <option value="mindmap">Mindmap</option>
+                <option value="gitgraph">Git graph</option>
+                <option value="timeline">Timeline</option>
+                <option value="quadrant">Quadrant</option>
+              </select>
+              <a class="icon-btn" href="https://mermaid.js.org/intro/" target="_blank" rel="noopener">Docs ↗</a>
+            </div>
           </div>
         </div>
         <div class="canvas-wrap" id="canvas-wrap">
