@@ -4639,6 +4639,10 @@ async function render() {
   // anchored to) is about to be replaced.
   if (typeof closeNodeTypePicker === 'function') closeNodeTypePicker();
   const code = codeEl.value;
+  // Read with the code: a refit requested for this code must not be used up
+  // by a render of older code that is still in flight.
+  const shouldFit = !hasFittedOnce || refitRequested;
+  refitRequested = false;
   const id = 'm' + (++renderCount);
   try {
     const { svg } = await mermaid.render(id, code);
@@ -4663,9 +4667,14 @@ async function render() {
     attachEdgeDragging();
     attachDoubleClick();
     attachPlusButtons();
-    if (!hasFittedOnce) {
-      // First successful render: frame the whole diagram, centered.
-      requestAnimationFrame(() => { fitToView(); hasFittedOnce = true; });
+    if (shouldFit) {
+      // First render, or new code loaded from outside: frame the whole
+      // diagram, centered. A hidden canvas has no size yet: fit once it does.
+      requestAnimationFrame(() => {
+        hasFittedOnce = true;
+        if (canvasWrap.clientWidth && canvasWrap.clientHeight) fitToView();
+        else fitOwed = true;
+      });
     } else {
       applyZoom(); // keep the user's current zoom/pan across edits
     }
@@ -7272,6 +7281,8 @@ codeEl.addEventListener('keydown', (e) => {
 // ============================================================================
 let zoomScale = 1;
 let hasFittedOnce = false;
+let refitRequested = false; // next render frames the diagram (sheet loaded)
+let fitOwed = false;        // a fit was skipped while the canvas had no size
 const ZOOM_MIN = 0.2, ZOOM_MAX = 5, ZOOM_STEP = 1.2;
 // Lower = slower/finer wheel & pinch zoom. 0.0025 ≈ ~10% per notch wheel
 // tick, and very gentle for high-resolution trackpad pinch events.
@@ -7895,6 +7906,17 @@ window.__vsxSetUndoState = function (state) {
   _vsxUpdateUndoBtns();
 };
 window.__vsxSuppressNextInput = function () { _vsxSuppressNext = true; };
+// Bridge API: the next render frames and centers the diagram, as on a first
+// render. Called when a sheet's code is loaded from a file or a tab switch.
+window.__vsxRequestRefit = function () { refitRequested = true; };
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => {
+    if (fitOwed && canvasWrap.clientWidth && canvasWrap.clientHeight) {
+      fitOwed = false;
+      fitToView();
+    }
+  }).observe(canvasWrap);
+}
 
 // ============================================================================
 // Init

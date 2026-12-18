@@ -123,6 +123,7 @@ function buildEditorHtml(context, initialCode, options) {
     '    var s = sheets[activeIdx];\n' +
     '    if (s && s.code != null) {\n' +
     '      el.value = s.code;\n' +
+    '      if (typeof window.__vsxRequestRefit === "function") window.__vsxRequestRefit();\n' +
     '      if (typeof window.__vsxSyncTypeFromCode === "function") window.__vsxSyncTypeFromCode();\n' +
     '      fire(el);\n' +
     '    }\n' +
