@@ -130,6 +130,21 @@
         "icon": "$(refresh)"
       }
     ],
+    "customEditors": [
+      {
+        "viewType": "mermaidVisualEditor.mmdEditor",
+        "displayName": "Mermaid NG Visual Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.mmd"
+          },
+          {
+            "filenamePattern": "*.mermaid"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -155,29 +170,11 @@
       }
     ],
     "menus": {
-      "explorer/context": [
-        {
-          "command": "mermaidVisualEditor.openFromFile",
-          "when": "resourceExtname == .mmd || resourceExtname == .mermaid || resourceExtname == .md || resourceExtname == .mdx || resourceExtname == .markdown",
-          "group": "navigation@50"
-        }
-      ],
       "editor/context": [
         {
           "command": "mermaidVisualEditor.openWithSelection",
           "when": "editorHasSelection",
           "group": "1_modification"
-        },
-        {
-          "command": "mermaidVisualEditor.openFromFile",
-          "when": "resourceExtname == .mmd || resourceExtname == .mermaid || resourceExtname == .md || resourceExtname == .mdx || resourceExtname == .markdown",
-          "group": "1_modification"
-        }
-      ],
-      "editor/title/context": [
-        {
-          "command": "mermaidVisualEditor.openFromFile",
-          "when": "resourceExtname == .mmd || resourceExtname == .mermaid || resourceExtname == .md || resourceExtname == .mdx || resourceExtname == .markdown"
         }
       ],
       "view/title": [
@@ -211,6 +208,12 @@
         "key": "ctrl+s",
         "mac": "cmd+s",
         "when": "activeWebviewPanelId == 'mermaidVisualEditor'"
+      },
+      {
+        "command": "mermaidVisualEditor.saveBackToSource",
+        "key": "ctrl+s",
+        "mac": "cmd+s",
+        "when": "activeCustomEditorId == 'mermaidVisualEditor.mmdEditor'"
       }
     ]
   }

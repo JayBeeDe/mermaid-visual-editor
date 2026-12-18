@@ -22,8 +22,6 @@ A [NGPowerToys](https://github.com/NextGenPowerToys) extension.
 
 ![12+ diagram families in the type dropdown](https://raw.githubusercontent.com/NextGenPowerToys/mermaid-visual-editor/main/vscode-extension/media/screenshots/01-diagram-types.png)
 
-![Right-click any .md / .mmd file → Open Mermaid Diagrams from File](https://raw.githubusercontent.com/NextGenPowerToys/mermaid-visual-editor/main/vscode-extension/media/screenshots/04-right-click-menu.png)
-
 ![Multi-diagram files show a thumbnail picker before opening](https://raw.githubusercontent.com/NextGenPowerToys/mermaid-visual-editor/main/vscode-extension/media/screenshots/05-picker.png)
 
 ![Edit-entity modal with attributes, colours, borders, and a clear Delete action](https://raw.githubusercontent.com/NextGenPowerToys/mermaid-visual-editor/main/vscode-extension/media/screenshots/07-er-editor.png)
@@ -58,7 +56,7 @@ All in a webview, fully offline, with no telemetry.
 ## Quick start
 
 1. Install the extension from the marketplace, or `code --install-extension mermaid-visual-editor-2.5.0.vsix`.
-2. **Right-click any `.md`, `.mdx`, `.markdown`, `.mmd`, or `.mermaid` file** in the explorer → **Mermaid NG: Open Mermaid Diagrams from File**, or run the same from the command palette.
+2. **Double-click any `.mmd` or `.mermaid` file** — it opens in the visual editor by default. For markdown files, use the **Mermaid NG** sidebar or the command palette → **Mermaid NG: Open Mermaid Diagrams from File**.
 3. Or, **command palette → Mermaid NG: Open Visual Editor** for a scratch panel.
 4. Draw your diagram. Hit `Cmd/Ctrl+S` to save.
 
@@ -74,13 +72,10 @@ All commands appear in the palette under the **Mermaid NG** category:
 | `Mermaid NG: Insert Current Diagram into Active Editor` | Inserts the most recently focused panel's code at the cursor (or replaces the selection) in the active text editor. |
 | `Mermaid NG: Save Diagram Back to Source File` | Bound to `Cmd/Ctrl+S` while the editor panel is focused. If the panel was opened from a file, rewrites every sheet back into the source. If not, opens a Save As dialog and creates a new file. |
 
-## Open from a file (right-click flow)
+## Open from a file
 
-Available from three places:
-
-- **Explorer** right-click → **Mermaid NG: Open Mermaid Diagrams from File**
-- **Editor** right-click → **Mermaid NG: Open Mermaid Diagrams from File**
-- **Editor tab** right-click → **Mermaid NG: Open Mermaid Diagrams from File**
+- **`.mmd` / `.mermaid` files** open in the visual editor by default when you double-click them. To see the raw text instead, right-click the tab → **Reopen Editor With…** → **Text Editor**.
+- **Markdown files** (`.md`, `.mdx`, `.markdown`): click the file in the **Mermaid NG** sidebar, or focus it and run **Mermaid NG: Open Mermaid Diagrams from File** from the command palette.
 
 What happens next:
 

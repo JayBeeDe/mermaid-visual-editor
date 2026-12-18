@@ -828,7 +828,13 @@ function createPanel(context, initialCode, options) {
       localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'media')],
     }
   );
+  return setupPanel(context, panel, initialCode, opts);
+}
 
+// Wire the editor webview into a panel, whether we created it ourselves
+// (createPanel) or VS Code handed it to us as a custom editor.
+function setupPanel(context, panel, initialCode, options) {
+  const opts = options || {};
   panel.webview.html = buildEditorHtml(context, initialCode, {
     hasSource: !!opts.hasSource,
     sheets: opts.sheets,
@@ -1056,6 +1062,12 @@ function openThumbnailPicker(context, uri, blocks) {
 }
 
 async function openFromFileUri(context, uri, options) {
+  // .mmd / .mermaid files have a registered custom editor: route through it so
+  // the sidebar, "New diagram" and double-click all land in the same tab.
+  if (isMermaidFileUri(uri)) {
+    await vscode.commands.executeCommand('vscode.openWith', uri, MMD_EDITOR_VIEW_TYPE);
+    return;
+  }
   let doc;
   try {
     doc = await vscode.workspace.openTextDocument(uri);
@@ -1088,6 +1100,45 @@ async function openFromFileUri(context, uri, options) {
     return;
   }
   openThumbnailPicker(context, uri, blocks);
+}
+
+// ---------------------------------------------------------------------------
+// Custom editor: .mmd / .mermaid open in the visual editor on double-click
+// ---------------------------------------------------------------------------
+
+const MMD_EDITOR_VIEW_TYPE = 'mermaidVisualEditor.mmdEditor';
+
+function isMermaidFileUri(uri) {
+  const ext = path.extname((uri && (uri.fsPath || uri.path)) || '').toLowerCase();
+  return ext === '.mmd' || ext === '.mermaid';
+}
+
+class MermaidFileEditorProvider {
+  constructor(context) {
+    this.context = context;
+  }
+
+  resolveCustomTextEditor(document, webviewPanel) {
+    const uri = document.uri;
+    const fileName = path.basename(uri.fsPath || uri.path);
+    const blocks = extractMermaidBlocks(document.getText(), path.extname(fileName));
+    webviewPanel.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
+    };
+    // An empty file opens on the bundled starter diagram; Save fills the file.
+    const sheets = blocks.map((b, i) => ({ name: sheetNameFromBlock(b, i), code: b.content }));
+    setupPanel(this.context, webviewPanel, null, {
+      hasSource: true,
+      sheets: sheets.length ? sheets : undefined,
+      activeIdx: 0,
+    });
+    panelSource.set(webviewPanel, {
+      uriString: uri.toString(),
+      sourceBase: sanitizeForFilename(path.basename(fileName, path.extname(fileName))) || 'diagram',
+      isWholeFile: true,
+    });
+  }
 }
 
 function pickBlockFromOptions(blocks, options) {
@@ -1832,6 +1883,14 @@ function activate(context) {
     vscode.commands.registerCommand('mermaidVisualEditor.refreshExplorer', () => {
       if (explorerProvider) explorerProvider.refresh();
     })
+  );
+
+  context.subscriptions.push(
+    vscode.window.registerCustomEditorProvider(
+      MMD_EDITOR_VIEW_TYPE,
+      new MermaidFileEditorProvider(context),
+      { webviewOptions: { retainContextWhenHidden: true } }
+    )
   );
 
   explorerProvider = new MermaidExplorerProvider();
