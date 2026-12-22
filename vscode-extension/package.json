@@ -86,7 +86,9 @@
     "ngpowertoys"
   ],
   "main": "./extension.js",
-  "activationEvents": [],
+  "activationEvents": [
+    "onLanguage:mermaid"
+  ],
   "contributes": {
     "languages": [
       {
@@ -110,11 +112,6 @@
         "command": "mermaidVisualEditor.open",
         "title": "Open Visual Editor",
         "category": "Mermaid NG"
-      },
-      {
-        "command": "mermaidVisualEditor.saveBackToSource",
-        "title": "Save Diagram Back to Source File",
-        "category": "Mermaid NG"
       }
     ],
     "customEditors": [
@@ -129,29 +126,8 @@
             "filenamePattern": "*.mermaid"
           }
         ],
-        "priority": "default"
-      }
-    ],
-    "menus": {
-      "commandPalette": [
-        {
-          "command": "mermaidVisualEditor.saveBackToSource",
-          "when": "false"
-        }
-      ]
-    },
-    "keybindings": [
-      {
-        "command": "mermaidVisualEditor.saveBackToSource",
-        "key": "ctrl+s",
-        "mac": "cmd+s",
-        "when": "activeWebviewPanelId == 'mermaidVisualEditor'"
-      },
-      {
-        "command": "mermaidVisualEditor.saveBackToSource",
-        "key": "ctrl+s",
-        "mac": "cmd+s",
-        "when": "activeCustomEditorId == 'mermaidVisualEditor.mmdEditor'"
+        "priority": "default",
+        "when": "focusedView != workbench.panel.markers.view"
       }
     ]
   }

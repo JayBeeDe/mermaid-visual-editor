@@ -33,6 +33,7 @@ mermaid-visual-editor/
 ├── vscode-extension/           the VSCode extension (this is what users install)
 │   ├── package.json
 │   ├── extension.js            host: webview, save, exports
+│   ├── linter.js               syntax check of files open as text only
 │   ├── README.md               extension docs — full feature list & usage
 │   └── media/
 │       ├── mermaid-editor.html the self-contained editor (Mermaid 11.15.0 bundled)

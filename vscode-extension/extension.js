@@ -1,12 +1,11 @@
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
+const { lint } = require('./linter');
 
-const allPanels = new Set();
-let currentPanel = null;
-const panelSource = new WeakMap();
-const pendingCodeRequests = new Map();
-let nextRequestId = 1;
+// panel -> { panel, document, pageCode, pending, queue, history }
+const editors = new Map();
+let diagnostics = null; // Mermaid's errors, shown in the Problems tab and the text editor
 
 // ---------------------------------------------------------------------------
 // Mermaid bundle + HTML generation
@@ -17,9 +16,8 @@ function readEditorHtml(context) {
   return fs.readFileSync(htmlPath, 'utf8');
 }
 
-// `initialCode` null keeps the bundled starter diagram; `hasSource` tells the
-// page whether Save overwrites a file or asks for one.
-function buildEditorHtml(context, initialCode, hasSource) {
+// `initialCode` null keeps the bundled starter diagram.
+function buildEditorHtml(context, initialCode) {
   let html = readEditorHtml(context);
 
   // The bundled Mermaid build uses Function() in places, so 'unsafe-eval' is required.
@@ -34,8 +32,8 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '">';
   html = html.replace(/<head>/i, '<head>\n' + csp);
 
-  const initialCodeJson = JSON.stringify(initialCode || null);
-  const hasSourceJson = JSON.stringify(!!hasSource);
+  // "<" is escaped so that code holding "</script>" cannot end the script.
+  const initialCodeJson = JSON.stringify(initialCode || null).replace(/</g, '\\u003c');
   // Downloads via `<a href=blob: download>` are blocked inside VSCode
   // webviews, so the bridge intercepts the SVG/PNG buttons and ships the
   // bytes to the extension host, which then opens a native Save dialog.
@@ -45,7 +43,6 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '  if (typeof acquireVsCodeApi === "undefined") return;\n' +
     '  var vscode = acquireVsCodeApi();\n' +
     '  var initialCode = ' + initialCodeJson + ';\n' +
-    '  var HAS_SOURCE = ' + hasSourceJson + ';\n' +
     '\n' +
     '  function getCodeEl() { return document.getElementById("code"); }\n' +
     '  function getOutputEl() { return document.getElementById("output"); }\n' +
@@ -173,10 +170,7 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '  function setSaveIcon(btn, name) {\n' +
     '    btn.innerHTML = \'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">\' + SAVE_ICONS[name] + \'</svg>\';\n' +
     '  }\n' +
-    '  // Inject a "Save" button into the canvas toolbar. It is\n' +
-    '  // always shown: with a source file Save overwrites that file; without\n' +
-    '  // one the host opens a Save As dialog and creates a new .mmd file,\n' +
-    '  // then links this panel to it so subsequent saves overwrite that file.\n' +
+    '  // Inject a "Save" button into the canvas toolbar.\n' +
     '  function insertSaveButton() {\n' +
     '    if (document.getElementById("vsx-save-btn")) return;\n' +
     '    var nextBtn = document.getElementById("download-png-btn");\n' +
@@ -184,13 +178,11 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '    var btn = document.createElement("button");\n' +
     '    btn.id = "vsx-save-btn";\n' +
     '    btn.className = "icon-btn";\n' +
-    '    btn.title = HAS_SOURCE\n' +
-    '      ? "Save diagram back to source file  (⌘S / Ctrl+S)"\n' +
-    '      : "Save diagram to a new file…  (⌘S / Ctrl+S)";\n' +
+    '    btn.title = "Save  (⌘S / Ctrl+S)";\n' +
     '    setSaveIcon(btn, "save");\n' +
     '    btn.setAttribute("aria-label", "Save");\n' +
     '    btn.addEventListener("click", function () {\n' +
-    '      vscode.postMessage({ type: "saveBack" });\n' +
+    '      vscode.postMessage({ type: "save", code: getCodeEl().value });\n' +
     '    });\n' +
     '    nextBtn.parentElement.insertBefore(btn, nextBtn);\n' +
     '  }\n' +
@@ -202,27 +194,66 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '    clearTimeout(saveIconTimer);\n' +
     '    saveIconTimer = setTimeout(function () { setSaveIcon(btn, "save"); }, 1100);\n' +
     '  }\n' +
-    '  // Once the host links us to a file, swap the tooltip so it no longer\n' +
-    '  // suggests another file picker.\n' +
-    '  function markLinked() {\n' +
-    '    HAS_SOURCE = true;\n' +
-    '    var btn = document.getElementById("vsx-save-btn");\n' +
-    '    if (!btn) return;\n' +
-    '    btn.title = "Save diagram back to source file  (⌘S / Ctrl+S)";\n' +
-    '  }\n' +
-    '\n' +
-    '  // Intercept Cmd/Ctrl+S inside the webview so the keyboard shortcut\n' +
-    '  // saves regardless of whether the panel has a source yet.\n' +
+    '  // Cmd/Ctrl+S goes through the page, so that a diagram not written to its\n' +
+    '  // document yet (the starter of an empty file) is saved too.\n' +
     '  function installSaveShortcut() {\n' +
     '    window.addEventListener("keydown", function (e) {\n' +
     '      var mod = e.metaKey || e.ctrlKey;\n' +
     '      if (mod && !e.shiftKey && !e.altKey && (e.key === "s" || e.key === "S")) {\n' +
     '        e.preventDefault(); e.stopPropagation();\n' +
-    '        vscode.postMessage({ type: "saveBack" });\n' +
+    '        vscode.postMessage({ type: "save", code: getCodeEl().value });\n' +
     '      }\n' +
     '    }, true);\n' +
     '  }\n' +
     '\n' +
+    '  // The page sets its code from many places, so watch the property itself and\n' +
+    '  // send each new value, once per burst, to be written to the document.\n' +
+    '  var lastCode = null;\n' +
+    '  var codeTimer = 0;\n' +
+    '  function sendCode() {\n' +
+    '    codeTimer = 0;\n' +
+    '    var code = getCodeEl().value;\n' +
+    '    if (code === lastCode) return;\n' +
+    '    lastCode = code;\n' +
+    '    vscode.postMessage({ type: "edit", code: code });\n' +
+    '  }\n' +
+    '  function watchCode() {\n' +
+    '    var el = getCodeEl();\n' +
+    '    var native = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");\n' +
+    '    lastCode = el.value;\n' +
+    '    Object.defineProperty(el, "value", {\n' +
+    '      configurable: true,\n' +
+    '      get: function () { return native.get.call(el); },\n' +
+    '      set: function (v) {\n' +
+    '        native.set.call(el, v);\n' +
+    '        if (!codeTimer) codeTimer = setTimeout(sendCode, 0);\n' +
+    '      }\n' +
+    '    });\n' +
+    '  }\n' +
+    '\n' +
+    '  // The page reports after each render whether Mermaid accepted the code.\n' +
+    '  function sendProblem() {\n' +
+    '    vscode.postMessage({ type: "syntax", problem: window.__vsxSyntaxProblem || null });\n' +
+    '  }\n' +
+    '  window.addEventListener("vsx-syntax", sendProblem);\n' +
+    '  if (window.__vsxSyntaxProblem) sendProblem();\n' +
+    '\n' +
+    '  document.getElementById("syntax-error-link").addEventListener("click", function () {\n' +
+    '    var problem = window.__vsxSyntaxProblem;\n' +
+    '    window.__vsxRefitOnResize();\n' +
+    '    vscode.postMessage({ type: "showProblem", code: getCodeEl().value, hasLine: !!(problem && problem.line) });\n' +
+    '  });\n' +
+    '\n' +
+    '  // Undo and redo are those of the document, shared with its text editor.\n' +
+    '  window.__vsxHistory = function (action) {\n' +
+    '    if (codeTimer) { clearTimeout(codeTimer); sendCode(); }\n' +
+    '    vscode.postMessage({ type: action });\n' +
+    '  };\n' +
+    '\n' +
+    '  document.getElementById("show-code-btn").addEventListener("click", function () {\n' +
+    '    window.__vsxRefitOnResize();\n' +
+    '    vscode.postMessage({ type: "showCode", code: getCodeEl().value });\n' +
+    '  });\n' +
     '  // VS Code sends clicked links to the system browser: stop the click before\n' +
     '  // it sees it, and have the host open the page in the built-in browser.\n' +
     '  var docsLink = document.getElementById("docs-link");\n' +
@@ -245,16 +276,19 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '    var msg = event.data || {};\n' +
     '    var el = getCodeEl();\n' +
     '    if (msg.type === "setCode" && el) {\n' +
-    '      el.value = msg.code || "";\n' +
+    '      lastCode = msg.code;\n' +
+    '      el.value = msg.code;\n' +
+    '      if (detectTypeKey(msg.code) !== previousType) window.__vsxSyncTypeFromCode();\n' +
     '      fire(el);\n' +
-    '    } else if (msg.type === "getCode") {\n' +
-    '      vscode.postMessage({ type: "codeResponse", code: el ? el.value : "", requestId: msg.requestId });\n' +
+    '    } else if (msg.type === "refitOnResize") {\n' +
+    '      window.__vsxRefitOnResize();\n' +
+    '    } else if (msg.type === "history") {\n' +
+    '      document.getElementById("undo-btn").disabled = !msg.undo;\n' +
+    '      document.getElementById("redo-btn").disabled = !msg.redo;\n' +
     '    } else if (msg.type === "confirmResult") {\n' +
     '      var resolveConfirm = pendingConfirms[msg.requestId];\n' +
     '      delete pendingConfirms[msg.requestId];\n' +
     '      if (resolveConfirm) resolveConfirm(!!msg.ok);\n' +
-    '    } else if (msg.type === "linkedToSource") {\n' +
-    '      markLinked();\n' +
     '    } else if (msg.type === "saveResult") {\n' +
     '      flashSaveBtn(msg.ok);\n' +
     '    }\n' +
@@ -265,13 +299,14 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '    attachDownloadHandlers();\n' +
     '    insertSaveButton();\n' +
     '    installSaveShortcut();\n' +
+    '    watchCode();\n' +
+    '    vscode.postMessage({ type: "ready" });\n' +
     '  }\n' +
     '  if (document.readyState === "complete") {\n' +
     '    onReady();\n' +
     '  } else {\n' +
     '    window.addEventListener("load", onReady);\n' +
     '  }\n' +
-    '  vscode.postMessage({ type: "ready" });\n' +
     '})();\n' +
     '</script>';
 
@@ -291,20 +326,6 @@ function buildEditorHtml(context, initialCode, hasSource) {
 // Webview panels
 // ---------------------------------------------------------------------------
 
-function createPanel(context) {
-  const panel = vscode.window.createWebviewPanel(
-    'mermaidVisualEditor',
-    'Mermaid Visual Editor',
-    vscode.ViewColumn.Active,
-    {
-      enableScripts: true,
-      retainContextWhenHidden: true,
-      localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'media')],
-    }
-  );
-  return setupPanel(context, panel, null, false);
-}
-
 // simpleBrowser.show opens VS Code's integrated browser, or the older Simple
 // Browser tab in versions without it. If it is disabled, fall back to the
 // system browser.
@@ -317,23 +338,55 @@ async function openInBuiltInBrowser(url) {
   }
 }
 
-// Wire the editor webview into a panel, whether we created it ourselves
-// (createPanel) or VS Code handed it to us as a custom editor.
-function setupPanel(context, panel, initialCode, hasSource) {
-  panel.webview.html = buildEditorHtml(context, initialCode, hasSource);
+// Wire the editor webview of a document into the panel VS Code gives us. The
+// document holds the diagram: edits on the canvas are written to it, and its
+// changes (text editor, undo, other tools) are drawn on the canvas.
+function setupPanel(context, panel, document) {
+  const text = document.getText();
+  const editor = {
+    panel,
+    document,
+    pageCode: normalizeCode(text),
+    pending: 0,
+    queue: Promise.resolve(),
+    history: { first: text, latest: text, undo: false, redo: false },
+  };
+  editors.set(panel, editor);
+  panel.onDidDispose(() => {
+    editors.delete(panel);
+    checkTexts();
+  });
+  panel.onDidChangeViewState(() => keepTabWithProblem(editor));
 
   panel.webview.onDidReceiveMessage(async (msg) => {
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'codeResponse') {
-      const pending = pendingCodeRequests.get(msg.requestId);
-      if (pending) {
-        pending.resolve(msg.code || '');
-        pendingCodeRequests.delete(msg.requestId);
-      }
+    if (msg.type === 'ready') {
+      sendCodeToPage(editor);
+      sendHistory(editor);
+    } else if (msg.type === 'edit') {
+      await writeCode(editor, String(msg.code));
+    } else if (msg.type === 'syntax') {
+      await editor.queue;
+      showProblem(document, msg.problem);
+      keepTabWithProblem(editor);
+    } else if (msg.type === 'showProblem') {
+      await writeCode(editor, String(msg.code));
+      const [problem] = diagnostics.get(document.uri) || [];
+      await showCode(editor, msg.hasLine && problem ? problem.range : undefined);
+    } else if (msg.type === 'undo' || msg.type === 'redo') {
+      await editor.queue;
+      await vscode.commands.executeCommand(msg.type);
+    } else if (msg.type === 'save') {
+      await writeCode(editor, String(msg.code));
+      // The command rather than document.save(): for a new diagram it also
+      // replaces the untitled tab with the saved file's.
+      await vscode.commands.executeCommand('workbench.action.files.save');
+      postSaveResult(panel, !document.isDirty);
+    } else if (msg.type === 'showCode') {
+      await writeCode(editor, String(msg.code));
+      await showCode(editor);
     } else if (msg.type === 'saveFile') {
-      await handleSaveFile(msg, panel);
-    } else if (msg.type === 'saveBack') {
-      await saveBackToSource(panel);
+      await handleSaveFile(msg, document);
     } else if (msg.type === 'confirm') {
       const action = String(msg.action);
       const choice = await vscode.window.showWarningMessage(
@@ -355,19 +408,249 @@ function setupPanel(context, panel, initialCode, hasSource) {
     }
   });
 
-  panel.onDidChangeViewState(() => {
-    if (panel.active) currentPanel = panel;
-  });
+  // An empty file opens on the bundled starter diagram, which is written to
+  // the document at the first edit or save.
+  panel.webview.html = buildEditorHtml(context, editor.pageCode.trim() ? editor.pageCode : null);
+}
 
-  panel.onDidDispose(() => {
-    allPanels.delete(panel);
-    panelSource.delete(panel);
-    if (currentPanel === panel) currentPanel = null;
-  });
+// ---------------------------------------------------------------------------
+// Canvas <-> document
+// ---------------------------------------------------------------------------
 
-  allPanels.add(panel);
-  currentPanel = panel;
-  return panel;
+// The page works with "\n" line ends and without the final line breaks.
+function normalizeCode(text) {
+  return text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+}
+
+function sendCodeToPage(editor) {
+  const code = normalizeCode(editor.document.getText());
+  if (code === editor.pageCode) return;
+  editor.pageCode = code;
+  editor.panel.webview.postMessage({ type: 'setCode', code });
+}
+
+function sendHistory(editor) {
+  const { undo, redo } = editor.history;
+  editor.panel.webview.postMessage({ type: 'history', undo, redo });
+}
+
+function writeCode(editor, code) {
+  editor.pageCode = normalizeCode(code);
+  const wanted = editor.pageCode;
+  editor.pending++;
+  editor.queue = editor.queue.then(async () => {
+    try {
+      const change = smallestChange(editor.document.getText(), wanted);
+      if (change) {
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(editor.document.uri, change.range, change.text);
+        if (!(await vscode.workspace.applyEdit(edit))) {
+          vscode.window.showErrorMessage('The diagram change could not be written to its file.');
+        }
+      }
+    } finally {
+      editor.pending--;
+    }
+    // Catch up with anything typed in the text editor meanwhile.
+    if (!editor.pending) sendCodeToPage(editor);
+  });
+  return editor.queue;
+}
+
+// Replace only the part that differs, so the text editor keeps its cursor and
+// scroll position. Returns null when there is nothing to change.
+function smallestChange(documentText, code) {
+  const before = documentText.replace(/\r\n?/g, '\n');
+  if (normalizeCode(before) === code) return null;
+  const after = code + (before ? /\n*$/.exec(before)[0] : '\n');
+  const max = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < max && before[start] === after[start]) start++;
+  let end = 0;
+  while (end < max - start &&
+    before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+  // Never cut a surrogate pair (emoji) in two.
+  if (start && /[\ud800-\udbff]/.test(before[start - 1])) start--;
+  if (end && /[\udc00-\udfff]/.test(before[before.length - end])) end--;
+  const position = (offset) => {
+    const lines = before.slice(0, offset).split('\n');
+    return new vscode.Position(lines.length - 1, lines[lines.length - 1].length);
+  };
+  return {
+    range: new vscode.Range(position(start), position(before.length - end)),
+    text: after.slice(start, after.length - end),
+  };
+}
+
+function onDocumentChange(event) {
+  if (!event.contentChanges.length) return;
+  if (event.document.languageId === 'mermaid') checkSoon();
+  for (const editor of editors.values()) {
+    if (editor.document !== event.document) continue;
+    const text = event.document.getText();
+    const h = editor.history;
+    if (event.reason === vscode.TextDocumentChangeReason.Undo) {
+      h.undo = text !== h.first;
+      h.redo = true;
+    } else if (event.reason === vscode.TextDocumentChangeReason.Redo) {
+      h.undo = true;
+      h.redo = text !== h.latest;
+    } else {
+      h.latest = text;
+      h.undo = true;
+      h.redo = false;
+    }
+    sendHistory(editor);
+    if (!editor.pending) sendCodeToPage(editor);
+  }
+}
+
+// Files open in the text editor without their diagram are checked here; the
+// others by their diagram, which reports what it could not draw.
+const checkedVersions = new Map(); // uri -> version of the text last checked
+let checkTimer = null;
+
+function checkSoon() {
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(checkTexts, 250);
+}
+
+function hasDiagram(document) {
+  return Array.from(editors.values()).some((e) => e.document === document);
+}
+
+function isShownAsText(document) {
+  const uri = document.uri.toString();
+  return vscode.window.tabGroups.all.some((g) => g.tabs.some((t) =>
+    t.input instanceof vscode.TabInputText && t.input.uri.toString() === uri));
+}
+
+async function checkTexts() {
+  for (const document of vscode.workspace.textDocuments) {
+    if (document.languageId !== 'mermaid') continue;
+    const uri = document.uri.toString();
+    if (hasDiagram(document)) {
+      checkedVersions.delete(uri);
+    } else if (!isShownAsText(document)) {
+      checkedVersions.delete(uri);
+      diagnostics.delete(document.uri);
+    } else if (checkedVersions.get(uri) !== document.version) {
+      const { version } = document;
+      checkedVersions.set(uri, version);
+      const code = normalizeCode(document.getText());
+      // An empty file is a diagram not started yet, not a mistake.
+      const problem = code.trim() ? await lint(code) : null;
+      const current = !document.isClosed && document.version === version;
+      if (current && !hasDiagram(document) && isShownAsText(document)) {
+        showProblem(document, problem);
+      }
+    }
+  }
+}
+
+function forgetText(document) {
+  checkedVersions.delete(document.uri.toString());
+  if (!hasDiagram(document)) diagnostics.delete(document.uri);
+}
+
+// Mermaid stops at the first error, so a diagram has one problem at most.
+function showProblem(document, problem) {
+  if (!problem) {
+    diagnostics.delete(document.uri);
+    return;
+  }
+  const line = document.lineAt(Math.min(Math.max(problem.line || 1, 1), document.lineCount) - 1);
+  const diagnostic = new vscode.Diagnostic(
+    new vscode.Range(
+      line.lineNumber, line.firstNonWhitespaceCharacterIndex,
+      line.lineNumber, line.text.trimEnd().length),
+    String(problem.message),
+    vscode.DiagnosticSeverity.Error
+  );
+  diagnostic.source = 'Mermaid';
+  diagnostics.set(document.uri, [diagnostic]);
+}
+
+const CODE_BELOW = { orientation: 1, groups: [{ size: 0.7 }, { size: 0.3 }] };
+
+// A click in the Problems tab opens the text editor at the error, since the
+// diagram editor is not available from there (see "when" in package.json). VS
+// Code puts it over the diagram: move it to the code's group, or below.
+let movingCode = false;
+
+async function onTextEditorsShown(textEditors) {
+  if (movingCode) return;
+  for (const editor of editors.values()) {
+    const { document, panel } = editor;
+    const [problem] = diagnostics.get(document.uri) || [];
+    const opened = problem && textEditors.find((t) =>
+      t.document === document &&
+      t.viewColumn === panel.viewColumn &&
+      t.selection.start.isEqual(problem.range.start));
+    if (!opened) continue;
+    movingCode = true;
+    try {
+      const codeGroup = findCodeGroup(editor);
+      const alone = vscode.window.tabGroups.all.length === 1;
+      panel.webview.postMessage({ type: 'refitOnResize' });
+      // The move commands act on the focused editor.
+      await vscode.window.showTextDocument(document, {
+        viewColumn: panel.viewColumn, preview: false, selection: problem.range,
+      });
+      if (codeGroup) {
+        await vscode.commands.executeCommand('moveActiveEditor', {
+          to: 'position', by: 'group', value: codeGroup.viewColumn,
+        });
+      } else {
+        await vscode.commands.executeCommand('workbench.action.moveEditorToBelowGroup');
+        if (alone) await vscode.commands.executeCommand('vscode.setEditorLayout', CODE_BELOW);
+      }
+      // Again, now that the text editor has its final size.
+      const start = problem.range.start;
+      const code = await vscode.window.showTextDocument(document, {
+        preview: false, selection: new vscode.Range(start, start),
+      });
+      code.revealRange(problem.range, vscode.TextEditorRevealType.InCenter);
+    } finally {
+      movingCode = false;
+    }
+    return;
+  }
+}
+
+// A diagram in a preview tab would be replaced by the text opened from the
+// Problems tab: keep the tab of a diagram that has a problem.
+function keepTabWithProblem(editor) {
+  if (editor.panel.active && diagnostics.has(editor.document.uri)) {
+    vscode.commands.executeCommand('workbench.action.keepEditor');
+  }
+}
+
+// The group, other than the diagram's, whose tabs include the document's text.
+function findCodeGroup({ document, panel }) {
+  const uri = document.uri.toString();
+  return vscode.window.tabGroups.all.find((g) =>
+    g.viewColumn !== panel.viewColumn && g.tabs.some((t) =>
+      t.input instanceof vscode.TabInputText && t.input.uri.toString() === uri));
+}
+
+// Open the document in VS Code's text editor, below the diagram, or go to the
+// one already open. `selection`, when given, is selected and scrolled to.
+async function showCode(editor, selection) {
+  const { document } = editor;
+  const open = findCodeGroup(editor);
+  let viewColumn;
+  if (open) {
+    viewColumn = open.viewColumn;
+  } else if (vscode.window.tabGroups.all.length === 1) {
+    await vscode.commands.executeCommand('vscode.setEditorLayout', CODE_BELOW);
+    viewColumn = vscode.ViewColumn.Two;
+  } else {
+    await vscode.commands.executeCommand('workbench.action.newGroupBelow');
+    viewColumn = vscode.ViewColumn.Active;
+  }
+  const code = await vscode.window.showTextDocument(document, { viewColumn, preview: false, selection });
+  if (selection) code.revealRange(selection, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
 }
 
 // Strip filesystem-hostile characters and collapse runs of whitespace/dashes
@@ -387,10 +670,11 @@ function sanitizeForFilename(s, maxLen) {
 
 // Compose a default filename (no extension): join the file's base with a
 // diagram's title when provided.
-function composeBaseName(src, hint) {
+function composeBaseName(document, hint) {
   const t = sanitizeForFilename(hint || '');
-  if (src) {
-    const base = src.sourceBase || 'diagram';
+  if (!document.isUntitled) {
+    const file = path.basename(document.uri.fsPath);
+    const base = sanitizeForFilename(path.basename(file, path.extname(file))) || 'diagram';
     return t ? `${base}-${t}` : base;
   }
   return t || 'diagram';
@@ -399,25 +683,19 @@ function composeBaseName(src, hint) {
 // Host-side handler for the bridge's `saveFile` message: SVG/PNG payloads
 // from the webview are written to disk via a native Save dialog because
 // programmatic `<a download>` of blob: URLs is blocked inside VSCode webviews.
-async function handleSaveFile(msg, panel) {
+async function handleSaveFile(msg, document) {
   const mimeType = typeof msg.mimeType === 'string' ? msg.mimeType : 'application/octet-stream';
   const ext =
     mimeType === 'image/svg+xml' ? 'svg'
     : mimeType === 'image/png'   ? 'png'
     : 'bin';
-  const src = panel ? panelSource.get(panel) : null;
-  const baseName = composeBaseName(src, String(msg.title || '').trim());
+  const baseName = composeBaseName(document, String(msg.title || '').trim());
   const fileName = `${baseName}.${ext}`;
 
   // Default save location: same folder as the source file when we know it,
   // otherwise the first workspace folder, otherwise $HOME.
   let baseDir;
-  if (src && src.uriString) {
-    try {
-      const srcUri = vscode.Uri.parse(src.uriString);
-      baseDir = vscode.Uri.file(path.dirname(srcUri.fsPath));
-    } catch (_) { /* fall through */ }
-  }
+  if (!document.isUntitled) baseDir = vscode.Uri.joinPath(document.uri, '..');
   if (!baseDir) {
     const ws = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
     baseDir = ws ? ws.uri : vscode.Uri.file(require('os').homedir());
@@ -445,30 +723,11 @@ async function handleSaveFile(msg, panel) {
   }
 }
 
-function requestCode(panel) {
-  return new Promise((resolve, reject) => {
-    const requestId = String(nextRequestId++);
-    pendingCodeRequests.set(requestId, { resolve, reject });
-    panel.webview.postMessage({ type: 'getCode', requestId });
-    setTimeout(() => {
-      if (pendingCodeRequests.has(requestId)) {
-        pendingCodeRequests.delete(requestId);
-        reject(new Error('Timed out waiting for editor response'));
-      }
-    }, 5000);
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Custom editor: .mmd / .mermaid open in the visual editor on double-click
 // ---------------------------------------------------------------------------
 
 const MMD_EDITOR_VIEW_TYPE = 'mermaidVisualEditor.mmdEditor';
-
-function isMermaidFileUri(uri) {
-  const ext = path.extname((uri && (uri.fsPath || uri.path)) || '').toLowerCase();
-  return ext === '.mmd' || ext === '.mermaid';
-}
 
 class MermaidFileEditorProvider {
   constructor(context) {
@@ -480,161 +739,20 @@ class MermaidFileEditorProvider {
       enableScripts: true,
       localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
     };
-    // An empty file opens on the bundled starter diagram; Save fills the file.
-    const code = document.getText().replace(/\n+$/, '');
-    setupPanel(this.context, webviewPanel, code.trim() ? code : null, true);
-    panelSource.set(webviewPanel, sourceFor(document.uri));
+    setupPanel(this.context, webviewPanel, document);
   }
-}
-
-// The file a panel saves to, plus the base name its exports are named after.
-function sourceFor(uri) {
-  const fileName = path.basename(uri.fsPath || uri.path);
-  return {
-    uriString: uri.toString(),
-    sourceBase: sanitizeForFilename(path.basename(fileName, path.extname(fileName))) || 'diagram',
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Save back: overwrite the source file with the panel's code.
-// If the panel has no source yet, prompts Save As and creates a new file,
-// then links the panel to that new file so subsequent saves overwrite it.
-// ---------------------------------------------------------------------------
-
-// Mirror of the bridge's title extractor so the host can pick a default
-// filename for Save As without round-tripping another message.
-function findDiagramTitleHost(code) {
-  if (!code) return '';
-  const fm = /^\s*---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/.exec(code);
-  if (fm) {
-    const tm = /(^|\n)\s*title\s*:\s*(.+?)\s*(?=\n|$)/.exec(fm[1]);
-    if (tm) return tm[2].replace(/^['"]|['"]$/g, '').trim();
-  }
-  const lines = code.split('\n');
-  for (let i = 0; i < lines.length && i < 25; i++) {
-    const m = /^\s*title\s+(.+?)\s*$/i.exec(lines[i]);
-    if (m) return m[1].replace(/^['"]|['"]$/g, '').trim();
-  }
-  return '';
 }
 
 function postSaveResult(panel, ok) {
   try { panel.webview.postMessage({ type: 'saveResult', ok: !!ok }); } catch (_) { /* panel may be disposed */ }
 }
 
-// Create a brand-new .mmd file for an unlinked panel and link the panel to it.
-async function saveAsNewFile(panel, code) {
-  const baseName = composeBaseName(null, findDiagramTitleHost(code));
-  const ws = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
-  const baseDir = ws ? ws.uri : vscode.Uri.file(require('os').homedir());
-  const target = await vscode.window.showSaveDialog({
-    defaultUri: vscode.Uri.joinPath(baseDir, baseName + '.mmd'),
-    filters: { 'Mermaid': ['mmd', 'mermaid'] },
-    saveLabel: 'Save',
-  });
-  if (!target) return false;
-  if (!isMermaidFileUri(target)) {
-    vscode.window.showErrorMessage('Diagrams can only be saved as .mmd or .mermaid files.');
-    return false;
-  }
-
-  try {
-    await vscode.workspace.fs.writeFile(
-      target,
-      Buffer.from(code.replace(/\n+$/, '') + '\n', 'utf8')
-    );
-  } catch (err) {
-    vscode.window.showErrorMessage(
-      'Save failed: ' + (err && err.message ? err.message : String(err))
-    );
-    return false;
-  }
-
-  // Link the panel so subsequent Save presses overwrite this new file.
-  const fileName = path.basename(target.fsPath);
-  panelSource.set(panel, sourceFor(target));
-  try { panel.title = 'Mermaid · ' + fileName; } catch (_) { /* ignore */ }
-  try { panel.webview.postMessage({ type: 'linkedToSource' }); } catch (_) { /* ignore */ }
-
-  // Reveal the new file in a side editor without stealing focus.
-  try {
-    await vscode.window.showTextDocument(target, {
-      preview: false,
-      preserveFocus: true,
-      viewColumn: vscode.ViewColumn.Beside,
-    });
-  } catch (_) { /* ignore */ }
-
-  vscode.window.setStatusBarMessage('Mermaid: created ' + fileName, 3000);
-  return true;
-}
-
-// Overwrite an already-linked source file with the panel's code.
-async function rewriteSourceFile(src, code) {
-  const uri = vscode.Uri.parse(src.uriString);
-  let doc;
-  try {
-    doc = await vscode.workspace.openTextDocument(uri);
-  } catch (err) {
-    vscode.window.showErrorMessage(
-      'Could not open source file: ' + (err && err.message ? err.message : String(err))
-    );
-    return false;
-  }
-  const fullText = doc.getText();
-  const trailingNl = fullText.endsWith('\n') ? '\n' : '';
-  const replacement = code.replace(/\n+$/, '') + trailingNl;
-
-  const edit = new vscode.WorkspaceEdit();
-  edit.replace(
-    uri,
-    new vscode.Range(doc.positionAt(0), doc.positionAt(fullText.length)),
-    replacement
-  );
-  const applied = await vscode.workspace.applyEdit(edit);
-  if (!applied) {
-    vscode.window.showErrorMessage('Edit was rejected by the workspace.');
-    return false;
-  }
-  try {
-    await doc.save();
-  } catch (err) {
-    vscode.window.showWarningMessage(
-      'Applied changes but failed to save: ' + (err && err.message ? err.message : String(err))
-    );
-    return false;
-  }
-
-  vscode.window.setStatusBarMessage(
-    `Mermaid: saved ${path.basename(uri.fsPath || uri.path)}`,
-    3000
-  );
-  return true;
-}
-
-async function saveBackToSource(targetPanel) {
-  const panel = targetPanel || currentPanel || Array.from(allPanels)[0];
-  if (!panel) {
-    vscode.window.showWarningMessage('Open a Mermaid Visual Editor panel first.');
-    return;
-  }
-  let code;
-  try {
-    code = await requestCode(panel);
-  } catch (err) {
-    vscode.window.showErrorMessage(
-      'Failed to read diagram code: ' + (err && err.message ? err.message : String(err))
-    );
-    postSaveResult(panel, false);
-    return;
-  }
-
-  const src = panelSource.get(panel);
-  const ok = src
-    ? await rewriteSourceFile(src, code)
-    : await saveAsNewFile(panel, code);
-  postSaveResult(panel, ok);
+// A new diagram is an untitled document: VS Code asks where to save it.
+async function newDiagram() {
+  const document = await vscode.workspace.openTextDocument({ language: 'mermaid', content: '' });
+  // The diagram editor is not available while the Problems tab has the focus.
+  await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+  await vscode.commands.executeCommand('vscode.openWith', document.uri, MMD_EDITOR_VIEW_TYPE);
 }
 
 // ---------------------------------------------------------------------------
@@ -642,18 +760,28 @@ async function saveBackToSource(targetPanel) {
 // ---------------------------------------------------------------------------
 
 function activate(context) {
+  diagnostics = vscode.languages.createDiagnosticCollection('mermaid');
   context.subscriptions.push(
-    vscode.commands.registerCommand('mermaidVisualEditor.open', () => {
-      createPanel(context);
+    diagnostics,
+    vscode.commands.registerCommand('mermaidVisualEditor.open', newDiagram),
+    vscode.workspace.onDidChangeTextDocument(onDocumentChange),
+    vscode.workspace.onDidOpenTextDocument(checkSoon), // also a change of language
+    vscode.workspace.onDidCloseTextDocument(forgetText),
+    vscode.window.tabGroups.onDidChangeTabs(checkSoon),
+    vscode.window.onDidChangeVisibleTextEditors(onTextEditorsShown),
+    // The cursor is placed on the error just after the text editor shows up.
+    vscode.window.onDidChangeTextEditorSelection((e) => {
+      const byUser = e.kind === vscode.TextEditorSelectionChangeKind.Mouse ||
+        e.kind === vscode.TextEditorSelectionChangeKind.Keyboard;
+      if (!byUser) onTextEditorsShown([e.textEditor]);
     }),
-    // Bound to Ctrl/Cmd+S only; hidden from the command palette (package.json).
-    vscode.commands.registerCommand('mermaidVisualEditor.saveBackToSource', () => saveBackToSource()),
     vscode.window.registerCustomEditorProvider(
       MMD_EDITOR_VIEW_TYPE,
       new MermaidFileEditorProvider(context),
       { webviewOptions: { retainContextWhenHidden: true } }
     )
   );
+  checkSoon(); // text editors restored with the window
 }
 
 function deactivate() {}

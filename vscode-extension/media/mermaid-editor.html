@@ -129,15 +129,12 @@
   }
   select:hover { border-color: var(--border-hover); }
 
-  /* Layout: canvas (big, with the palette in its top bar) above code (small).
-     Sizes live in CSS custom properties so the splitter JS can adjust them and
-     so hiding/showing a pane is just toggling a class. */
   .workspace {
     flex: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     /* Explicit single row sized to fill the flex height — without this the
-       implicit row sizes to content (~200px code-pane), the right-col gets no
+       implicit row sizes to content (~200px), the right-col gets no
        definite height, and its 1fr canvas track collapses to 0px. */
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
@@ -146,81 +143,11 @@
     position: relative;
   }
   .right-col {
-    --code-h: 200px;
-    --split-h: 8px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr var(--split-h) var(--code-h);
-    gap: 0;
+    grid-template-rows: minmax(0, 1fr);
     min-height: 0;
-    position: relative;
   }
-  .right-col > .pane.canvas-pane { grid-row: 1; }
-  .right-col > .splitter-h       { grid-row: 2; }
-  .right-col > .pane.code-pane   { grid-row: 3; }
-
-  /* Splitters (drag-to-resize handles between panes) */
-  .splitter-h {
-    background: transparent;
-    position: relative;
-    z-index: 5;
-    flex-shrink: 0;
-  }
-  .splitter-h { cursor: row-resize; }
-  .splitter-h::before {
-    content: '';
-    position: absolute;
-    background: var(--border);
-    border-radius: 2px;
-    transition: background 0.12s;
-  }
-  .splitter-h::before {
-    left: 12px; right: 12px;
-    top: 50%; height: 2px;
-    transform: translateY(-50%);
-  }
-  .splitter-h:hover::before,
-  .splitter-h.dragging::before {
-    background: var(--border-active);
-  }
-  body.splitter-dragging { user-select: none; }
-  body.splitter-dragging.dragging-row, body.splitter-dragging.dragging-row * { cursor: row-resize !important; }
-
-  /* Hidden-pane states: collapse the column/row, hide the pane + splitter,
-     and surface a thin restore strip the user can click to bring it back. */
-  .right-col.code-hidden { grid-template-rows: 1fr 0 0; }
-  .right-col.code-hidden > .pane.code-pane,
-  .right-col.code-hidden > .splitter-h { display: none; }
-
-  .restore-strip {
-    display: none;
-    position: absolute;
-    cursor: pointer;
-    background: var(--bg-secondary);
-    border: 0.5px solid var(--border);
-    color: var(--text-secondary);
-    font-size: 11px;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    user-select: none;
-    transition: background 0.12s, color 0.12s, border-color 0.12s;
-    z-index: 6;
-  }
-  .restore-strip:hover {
-    background: var(--bg);
-    color: var(--text-primary);
-    border-color: var(--border-active);
-  }
-  .restore-strip-h {
-    border-radius: var(--radius-md);
-    padding: 4px 14px;
-    left: 10px;
-    right: 10px;
-    bottom: 4px;
-    height: 18px;
-  }
-  .right-col.code-hidden > .restore-strip-h { display: flex; }
 
   .pane {
     border: 0.5px solid var(--border);
@@ -489,37 +416,38 @@
   }
   .edge-drag-overlay svg { width: 100%; height: 100%; }
 
-  /* Code */
-  /* The code fills the panel, so its scrollbar runs along the right edge. The
-     buttons float just left of it, over padding the text never enters. */
-  .pane.code-pane { position: relative; }
-  .code-actions {
-    position: absolute; top: 4px; right: 18px;
-    display: flex; flex-direction: column; gap: 2px;
+  /* Watermark shown on the empty canvas when Mermaid rejects the code. */
+  .syntax-error {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    pointer-events: none;
   }
-  .code-area {
-    flex: 1;
+  .syntax-error[hidden] { display: none; }
+  .syntax-error svg {
+    width: min(160px, 40%);
+    height: auto;
+    max-height: 50%;
+    color: var(--vscode-editorError-foreground, var(--text-danger));
+    opacity: 0.2;
+  }
+  .syntax-error button {
+    pointer-events: auto;
+    padding: 2px 4px;
     border: none;
-    outline: none;
-    resize: none;
-    padding: 12px 52px 12px 14px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    background: transparent;
-    color: var(--text-primary);
-    line-height: 1.55;
-    tab-size: 2;
+    background: none;
+    color: var(--accent, var(--text-info));
+    font: inherit;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
   }
-  .error {
-    color: var(--text-danger);
-    background: var(--bg-danger);
-    padding: 12px 14px;
-    font-size: 12px;
-    border-radius: var(--radius-md);
-    font-family: var(--font-mono);
-    white-space: pre-wrap;
-    margin: 16px;
-  }
+  .syntax-error button:hover { text-decoration: underline; }
+  .syntax-error button:focus-visible { outline: 1px solid var(--vscode-focusBorder, currentColor); }
   .icon-btn {
     cursor: pointer;
     background: none;
@@ -737,6 +665,8 @@
         <div class="pane-header">
           <!-- Floated, so it comes first for the rest to flow around it. -->
           <div class="header-actions toolbar-right">
+            <button class="icon-btn" id="show-code-btn" title="Show code" aria-label="Show code"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6.5L2.5 12 8 17.5M16 6.5l5.5 5.5-5.5 5.5M13.5 4.5l-3 15"/></svg></button>
+            <span class="toolbar-sep" aria-hidden="true"></span>
             <button class="icon-btn" id="center-btn" title="Center diagram" aria-label="Center diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2.5V7M12 17v4.5M2.5 12H7M17 12h4.5"/></svg></button>
             <span class="toolbar-sep" aria-hidden="true"></span>
             <button class="icon-btn" id="zoom-out-btn" title="Zoom out" aria-label="Zoom out"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
@@ -775,20 +705,15 @@
         <div class="canvas-wrap" id="canvas-wrap">
           <div class="canvas-inner" id="output"></div>
           <span class="status" id="status"></span>
+          <div class="syntax-error" id="syntax-error" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Syntax error"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
+            <button type="button" id="syntax-error-link">Show error in code</button>
+          </div>
         </div>
       </div>
 
-      <div class="splitter-h" id="splitter-h" title="Drag to resize code panel"></div>
-
-      <div class="pane code-pane">
-        <textarea class="code-area" id="code" spellcheck="false" aria-label="Mermaid code"></textarea>
-        <div class="code-actions">
-          <button class="icon-btn" id="hide-code-btn" title="Hide code panel" aria-label="Hide code panel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-          <button class="icon-btn" id="copy-btn" title="Copy code" aria-label="Copy code"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg></button>
-        </div>
-      </div>
-
-      <div class="restore-strip restore-strip-h" id="show-code-strip" title="Show code panel">Show code <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></div>
+      <!-- The code being drawn. It is edited in VS Code's own text editor. -->
+      <textarea id="code" hidden aria-hidden="true"></textarea>
     </div>
 
   </div>
@@ -4681,6 +4606,91 @@ let renderCount = 0;
 let inFlight = false;
 let pending = false;
 
+// The part between these two tags is also run by linter.js, without a page.
+// <syntax-errors>
+// Mermaid parses the code without its title block, directives and comments, so
+// the lines it reports are those of the shortened text. Shorten the code the
+// same way (preprocessDiagram in Mermaid 11), keeping where each character was.
+function strippedForParsing(code) {
+  let text = code;
+  let from = Array.from({ length: code.length }, (_, i) => i);
+  const cut = (re) => {
+    const kept = [];
+    let out = '', last = 0;
+    const keepTo = (end) => {
+      out += text.slice(last, end);
+      for (let i = last; i < end; i++) kept.push(from[i]);
+    };
+    for (const m of text.matchAll(re)) { keepTo(m.index); last = m.index + m[0].length; }
+    keepTo(text.length);
+    text = out; from = kept;
+  };
+  cut(/^-{3}\s*[\n\r](?:.*?)[\n\r]-{3}\s*[\n\r]+/gs);
+  cut(/%{2}{\s*(?:(\w+)\s*:|(\w+))\s*(?:(\w+)|((?:(?!}%{2}).|\r?\n)*))?\s*(?:}%{2})?/gi);
+  cut(/^\s*%%(?!{)[^\n]+\n?/gm);
+  const blank = text.length - text.trimStart().length;
+  return { text: text.slice(blank), from: from.slice(blank) };
+}
+
+// What VS Code's Problems tab shows for an error thrown by Mermaid:
+// { line, message, detail }, `line` counting from 1, or null when Mermaid does
+// not say where the error is.
+function describeSyntaxError(err, code) {
+  let detail = (err && err.message) ? String(err.message) : String(err);
+  const hash = (err && err.hash) || {};
+  const lines = code.split('\n');
+  const lineAt = (offset) => code.slice(0, offset).split('\n').length;
+  const quote = (s) => '"' + (s.length > 40 ? s.slice(0, 40) + '…' : s) + '"';
+  const { text, from } = strippedForParsing(code);
+  let line = null;
+  let message = detail.split('\n')[0].trim();
+
+  const at = /^(?:Parsing failed:\s*)?(Parse|Lexical|Lexer) error on line (\d+)/.exec(detail);
+  if (!code.trim()) {
+    message = 'the diagram is empty';
+  } else if (err && err.name === 'UnknownDiagramError') {
+    const first = text.trim().split(/\s/)[0];
+    message = first ? 'unknown diagram type ' + quote(first) : 'the diagram is empty';
+    line = first ? lineAt(from[0]) : null;
+  } else if (err && err.mark && Number.isInteger(err.mark.line)) {
+    // The YAML of the title block, whose text starts below the first "---".
+    const open = /^-{3}\s*[\n\r]/.exec(code);
+    line = err.mark.line + lineAt(open ? open[0].length : 0);
+    message = 'title block: ' + message.replace(/\s*\(\d+:\d+\)$/, '');
+  } else if (at) {
+    let start = 0;
+    for (let n = 1; n < Number(at[2]) && start !== -1; n++) {
+      const eol = text.indexOf('\n', start);
+      start = eol === -1 ? -1 : eol + 1;
+    }
+    line = start !== -1 && start < from.length ? lineAt(from[start]) : lines.length;
+    // An unfinished last line is reported past the end of the code.
+    while (line > 1 && !lines[line - 1].trim()) line--;
+
+    const langium = /unexpected character: ->([\s\S]+?)<-|but found `([\s\S]*?)`/.exec(detail);
+    const found = langium ? (langium[1] || langium[2] || '') : hash.text;
+    if (at[1] === 'Lexical') message = 'unrecognized text';
+    else if (found && found.trim()) message = 'unexpected ' + quote(found.trim());
+    else if (found || langium || hash.text !== undefined) message = 'unexpected end of line';
+    else message = 'syntax error';
+    detail = detail.replace(/(error on line )\d+/, (_, start) => start + line);
+  } else if (hash.text && hash.text.trim().length > 2) {
+    // Well-formed but meaningless, such as a checkout of an unknown branch.
+    const hits = lines.flatMap((l, i) => l.includes(hash.text.trim()) ? [i + 1] : []);
+    if (hits.length === 1) line = hits[0];
+  }
+  return { line, message, detail };
+}
+// </syntax-errors>
+
+// Read by the host bridge, which lists it in VS Code's Problems tab.
+function reportSyntax(problem) {
+  document.getElementById('syntax-error').hidden = !problem;
+  document.getElementById('syntax-error-link').title = problem ? problem.detail : '';
+  window.__vsxSyntaxProblem = problem;
+  window.dispatchEvent(new Event('vsx-syntax'));
+}
+
 async function render() {
   if (inFlight) { pending = true; return; }
   inFlight = true;
@@ -4696,6 +4706,7 @@ async function render() {
   const id = 'm' + (++renderCount);
   try {
     const { svg } = await mermaid.render(id, code);
+    reportSyntax(null);
     outputEl.innerHTML = svg;
     // Mermaid emits width="100%" + inline max-width for several families
     // (sequence/class/state/er). With outputEl being position:absolute, that
@@ -4730,13 +4741,12 @@ async function render() {
     }
     statusEl.textContent = '';
   } catch (err) {
-    const msg = (err && err.message) ? err.message : String(err);
+    // On a syntax error Mermaid leaves its own error drawing in the page.
+    const leftover = document.getElementById('d' + id);
+    if (leftover) leftover.remove();
     outputEl.innerHTML = '';
-    const e = document.createElement('div');
-    e.className = 'error';
-    e.textContent = msg;
-    outputEl.appendChild(e);
-    statusEl.textContent = 'error';
+    reportSyntax(describeSyntaxError(err, code));
+    statusEl.textContent = '';
   } finally {
     inFlight = false;
     if (pending) { pending = false; render(); }
@@ -7295,16 +7305,6 @@ typeSelect.addEventListener('change', async () => {
 // Code editor sync
 // ============================================================================
 codeEl.addEventListener('input', scheduleRender);
-codeEl.addEventListener('keydown', (e) => {
-  if (e.key === 'Tab') {
-    e.preventDefault();
-    const start = codeEl.selectionStart;
-    const end = codeEl.selectionEnd;
-    codeEl.value = codeEl.value.substring(0, start) + '    ' + codeEl.value.substring(end);
-    codeEl.selectionStart = codeEl.selectionEnd = start + 4;
-    scheduleRender();
-  }
-});
 
 // ============================================================================
 // Zoom, pan, fit-to-view
@@ -7516,6 +7516,7 @@ function setHandTool(on) {
 handBtn.addEventListener('click', () => setHandTool(!handTool));
 
 canvasWrap.addEventListener('mousedown', (e) => {
+  if (e.target.closest('#syntax-error-link')) return;
   const panMode = handTool || spaceHeld;
   if (e.button === 1 || (e.button === 0 && panMode)) {
     panning = true;
@@ -7572,74 +7573,6 @@ document.addEventListener('keyup', (e) => {
     // Only drop the cursor class if the persistent hand tool isn't on.
     if (!handTool) canvasWrap.classList.remove('hand-tool');
   }
-});
-
-// ============================================================================
-// Pane resize + hide/show
-// Splitters drag-resize adjacent panes by updating CSS custom properties on
-// the parent grid container. Hide buttons collapse the pane and surface a
-// thin restore strip the user can click to bring it back.
-// ============================================================================
-(function setupPaneControls() {
-  const rightCol  = document.getElementById('right-col');
-  const splitH    = document.getElementById('splitter-h');
-  const hideCodeBtn = document.getElementById('hide-code-btn');
-  const showCodeStrip = document.getElementById('show-code-strip');
-
-  const CODE_MIN = 60;
-  const CODE_MAX_PAD = 140;    // keep at least this much for the canvas
-
-  function refitSoon() {
-    if (typeof fitToView === 'function') setTimeout(fitToView, 30);
-  }
-
-  // --- Splitter: canvas | code (horizontal bar, drag vertically) -----------
-  splitH.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    if (rightCol.classList.contains('code-hidden')) return;
-    const rect = rightCol.getBoundingClientRect();
-    const startY = e.clientY;
-    const startH = parseFloat(getComputedStyle(rightCol).getPropertyValue('--code-h')) || 200;
-    const splitH_px = parseFloat(getComputedStyle(rightCol).getPropertyValue('--split-h')) || 8;
-    const maxH = Math.max(CODE_MIN, rect.height - splitH_px - CODE_MAX_PAD);
-    splitH.classList.add('dragging');
-    document.body.classList.add('splitter-dragging', 'dragging-row');
-    function onMove(ev) {
-      // code panel is BELOW the splitter — dragging down shrinks it
-      const dy = ev.clientY - startY;
-      const next = Math.max(CODE_MIN, Math.min(maxH, startH - dy));
-      rightCol.style.setProperty('--code-h', next + 'px');
-    }
-    function onUp() {
-      splitH.classList.remove('dragging');
-      document.body.classList.remove('splitter-dragging', 'dragging-row');
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      refitSoon();
-    }
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  });
-
-  // --- Hide / show code ----------------------------------------------------
-  hideCodeBtn.addEventListener('click', () => {
-    rightCol.classList.add('code-hidden');
-    refitSoon();
-  });
-  showCodeStrip.addEventListener('click', () => {
-    rightCol.classList.remove('code-hidden');
-    refitSoon();
-  });
-})();
-
-
-document.getElementById('copy-btn').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(codeEl.value);
-    statusEl.textContent = 'copied';
-    setTimeout(() => { if (statusEl.textContent === 'copied') statusEl.textContent = ''; }, 1200);
-  } catch (e) { /* ignore */ }
 });
 
 document.getElementById('download-svg-btn').addEventListener('click', () => {
@@ -7744,6 +7677,7 @@ let _vsxApplyingHistory = false;   // suppress snapshots during undo/redo restor
 let _vsxSuppressNext = false;      // skip the next input event (used by bridge when loading a file)
 
 function _vsxUpdateUndoBtns() {
+  if (window.__vsxHistory) return; // the host sets them
   if (_vsxUndoBtn) _vsxUndoBtn.disabled = _vsxUndoStack.length === 0;
   if (_vsxRedoBtn) _vsxRedoBtn.disabled = _vsxRedoStack.length === 0;
 }
@@ -7774,7 +7708,10 @@ function _vsxApplyValue(next) {
   _vsxUpdateUndoBtns();
 }
 
+// In VS Code the file's own history is used, through the host bridge, so the
+// canvas and the text editor share one undo.
 function vsxUndo() {
+  if (window.__vsxHistory) { window.__vsxHistory('undo'); return; }
   _vsxFlushTypingTimer();
   if (_vsxUndoStack.length === 0) return;
   _vsxRedoStack.push(codeEl.value);
@@ -7783,6 +7720,7 @@ function vsxUndo() {
 }
 
 function vsxRedo() {
+  if (window.__vsxHistory) { window.__vsxHistory('redo'); return; }
   _vsxFlushTypingTimer();
   if (_vsxRedoStack.length === 0) return;
   _vsxUndoStack.push(codeEl.value);
@@ -7869,6 +7807,11 @@ window.__vsxSuppressNextInput = function () { _vsxSuppressNext = true; };
 // Bridge API: the next render frames and centers the diagram, as on a first
 // render. Called when the code is loaded from a file.
 window.__vsxRequestRefit = function () { refitRequested = true; };
+// Reframe at the next canvas resize, if one comes shortly.
+window.__vsxRefitOnResize = function () {
+  fitOwed = true;
+  setTimeout(() => { fitOwed = false; }, 2000);
+};
 if (typeof ResizeObserver === 'function') {
   new ResizeObserver(() => {
     if (fitOwed && canvasWrap.clientWidth && canvasWrap.clientHeight) {

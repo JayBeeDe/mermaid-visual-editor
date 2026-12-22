@@ -38,14 +38,14 @@ All in a webview, fully offline, with no telemetry.
 
 ## Features
 
-- 👁️ **WYSIWYG** — every canvas action updates the Mermaid source in real time, and every keystroke in the code pane re-renders the canvas. The canvas *is* the source.
+- 👁️ **WYSIWYG** — every canvas action updates the Mermaid source in real time, and every keystroke in the text editor re-renders the canvas. The canvas *is* the source.
 - 🌐 **Fully offline · no telemetry** — Mermaid 11.15.0 inlined. The extension makes zero network requests at runtime. Works on air-gapped machines.
 - 🖱️ **Drag-and-drop palette** — process boxes, decisions, subroutines, databases, hexagons, edges, subgraphs, swimlanes, sequence actors, ER entities, class members, state transitions…
 - 🪝 **Drag between nodes to connect** — the editor figures out the right edge syntax for the current diagram family (flowchart `-->`, class `<|--`, ER `||--o{`, state `-->`).
 - ✏️ **Double-click to edit** — labels, styles, colors, members, edge types, arrowheads, cardinalities.
 - 🗑️ **Click `Delete` (in the modal) or hover + press `Delete`/`Backspace`** to remove nodes and edges.
 - ↶ **Full undo / redo** for every visual mutation (`Cmd/Ctrl+Z`, `Cmd+Shift+Z` / `Ctrl+Y`) — debounced typing.
-- 💾 **Save in place** — `Cmd/Ctrl+S` or the toolbar's Save icon writes the diagram back to its `.mmd` file. For scratch panels, it opens a Save As dialog and creates a new `.mmd`.
+- 💾 **Save in place** — `Cmd/Ctrl+S` or the toolbar's Save icon writes the diagram back to its `.mmd` file. New diagrams are untitled files: VSCode asks where to save them. Unsaved changes show the usual dot, and VSCode asks before closing.
 - 🖼️ **SVG / PNG export** — native Save dialog, default filenames derived from the file name and the diagram `title:`.
 - 🤝 **AI-friendly** — the canvas IS Mermaid text. Drop in any LLM's diagram code, refine it visually, paste it back.
 
@@ -78,16 +78,15 @@ All in a webview, fully offline, with no telemetry.
 | Pan / Zoom | Mouse wheel zoom (trackpad pinch supported), `-` / `+` buttons (10% steps), editable zoom percentage (20% to 400%), pan tool button or `Space`+drag, `Fit` / `Center` toolbar buttons. |
 | Save back to source | `Cmd/Ctrl+S` or the toolbar's Save icon. |
 | Export SVG / PNG | Toolbar **Save as PNG** / **Save as SVG** buttons. |
-| Type the code directly | The bottom panel is a live textarea — type Mermaid syntax and the canvas updates. |
+| Type the code directly | Click **Show code** (`</>`) in the toolbar to open the file in VSCode's own text editor, below the diagram. Both stay in sync and share the same undo history. |
+| Find a syntax error | The canvas shows an error symbol: its **Show error in code** link opens the code with the faulty line selected. The line is also underlined, and the error is listed in VSCode's **Problems** tab, where a click opens the code at that line. Files opened in the **Text Editor** without the diagram are checked too. Mermaid reports one error at a time. |
 
 ## Save and Save As
 
 Save with the toolbar's Save icon or `Cmd/Ctrl+S`:
 
 - Panel opened from a file → overwrites that file.
-- Scratch panel → opens a Save As dialog and creates an `.mmd` file. The panel is then linked to it, so further saves overwrite.
-
-Default filenames for Save As come from the diagram's `title:`, falling back to `diagram`.
+- New diagram → VSCode asks where to save it, then the tab becomes that file.
 
 ## SVG / PNG export
 
