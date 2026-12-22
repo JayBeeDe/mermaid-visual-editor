@@ -2,15 +2,13 @@
 
 ![Mermaid NG — Visual Editor](vscode-extension/media/icon-hd.png)
 
-**WYSIWYG, drag-and-drop visual editor for AI-friendly Mermaid diagrams** — *what you see is what you get*. Built for architects and developers who want to *see* their flowcharts, sequence diagrams, class / ER / state models, gantt charts and mindmaps while building them — and round-trip them into the same `.md` or `.mmd` files they live in.
+**WYSIWYG, drag-and-drop visual editor for AI-friendly Mermaid diagrams** — *what you see is what you get*. Built for architects and developers who want to *see* their flowcharts, sequence diagrams, class / ER / state models, gantt charts and mindmaps while building them — and save them straight back to their `.mmd` files.
 
 - 👁️ **WYSIWYG** — canvas changes update the Mermaid source in real time, and vice versa.
 - 🌐 **Fully offline · no telemetry** — Mermaid 11.15.0 is bundled, zero network calls at runtime.
-- 📑 Multi-sheet (draw.io style) — every ```` ```mermaid ```` block in a markdown file becomes a tab.
-- 💾 Save back rewrites only the diagram blocks; surrounding prose is preserved.
+- 💾 Opens and saves `.mmd` files, one diagram per file.
 - 🖼️ SVG / PNG export with sensible default filenames.
 - ↶ Full undo / redo, palette drag, click-to-connect, double-click-to-edit, hover-to-delete.
-- 🧱 Reads both `\`\`\`mermaid` fenced blocks and Azure DevOps Wiki `::: mermaid ... :::` containers.
 
 A [NGPowerToys](https://github.com/NextGenPowerToys) extension.
 
@@ -24,7 +22,7 @@ A [NGPowerToys](https://github.com/NextGenPowerToys) extension.
 | | |
 | --- | --- |
 | ![Drag-and-drop a shape with WYSIWYG source update](docs/screenshots/02-drag-to-add.png) | ![12+ diagram families](docs/screenshots/01-diagram-types.png) |
-| ![Thumbnail picker for multi-diagram files](docs/screenshots/05-picker.png) | ![Edit-entity modal](docs/screenshots/07-er-editor.png) |
+| ![Edit-entity modal](docs/screenshots/07-er-editor.png) | |
 
 More on the [project site](https://nextgenpowertoys.github.io/mermaid-visual-editor/#screenshots).
 
@@ -34,7 +32,7 @@ More on the [project site](https://nextgenpowertoys.github.io/mermaid-visual-edi
 mermaid-visual-editor/
 ├── vscode-extension/           the VSCode extension (this is what users install)
 │   ├── package.json
-│   ├── extension.js            host: webview, picker, save-back, exports
+│   ├── extension.js            host: webview, save, exports
 │   ├── README.md               extension docs — full feature list & usage
 │   └── media/
 │       ├── mermaid-editor.html the self-contained editor (Mermaid 11.15.0 bundled)

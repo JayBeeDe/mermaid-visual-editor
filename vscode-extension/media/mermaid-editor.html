@@ -5380,7 +5380,7 @@ function attachPlusButtons() {
   });
 
   // Re-apply the open-strip state if the user re-rendered while a strip
-  // was open (e.g. after toggling a sheet). Match by node id.
+  // was open (e.g. after an edit). Match by node id.
   if (stripOpenNodeId) {
     const match = decoratedOverlays.find(d => d.nodeId === stripOpenNodeId);
     if (match) {
@@ -7228,7 +7228,7 @@ function detectTypeKey(code) {
 
 // Sync the type dropdown + palette to the code currently in the textarea,
 // without rewriting the code. Called by the host bridge after it applies
-// initial sheets or switches sheets.
+// the opened file's code.
 window.__vsxSyncTypeFromCode = function () {
   const key = detectTypeKey(codeEl.value);
   if (!key || !DIAGRAM_TYPES[key]) return;
@@ -7269,7 +7269,7 @@ codeEl.addEventListener('keydown', (e) => {
 // ============================================================================
 let zoomScale = 1;
 let hasFittedOnce = false;
-let refitRequested = false; // next render frames the diagram (sheet loaded)
+let refitRequested = false; // next render frames the diagram (file loaded)
 let fitOwed = false;        // a fit was skipped while the canvas had no size
 const ZOOM_MIN = 0.2, ZOOM_MAX = 5, ZOOM_STEP = 1.2;
 // Lower = slower/finer wheel & pinch zoom. 0.0025 ≈ ~10% per notch wheel
@@ -7636,7 +7636,6 @@ document.addEventListener('keydown', (e) => {
 //   - snapshot of codeEl.value pushed on each meaningful mutation
 //   - user typing is debounced (one snapshot per ~500ms idle), programmatic
 //     edits (drag, modal apply, delete, reset, ...) snapshot immediately
-//   - per-sheet history is delegated to the bridge through __vsxUndoState
 //   - native textarea undo history is wiped by every programmatic value
 //     assignment, so we own Cmd/Ctrl+Z entirely
 // ============================================================================
@@ -7650,7 +7649,7 @@ let _vsxRedoStack    = [];
 let _vsxLastSnapshot = '';
 let _vsxTypingTimer  = null;
 let _vsxApplyingHistory = false;   // suppress snapshots during undo/redo restoration
-let _vsxSuppressNext = false;      // skip the next input event (used by bridge during sheet swaps)
+let _vsxSuppressNext = false;      // skip the next input event (used by bridge when loading a file)
 
 function _vsxUpdateUndoBtns() {
   if (_vsxUndoBtn) _vsxUndoBtn.disabled = _vsxUndoStack.length === 0;
@@ -7764,33 +7763,17 @@ document.addEventListener('keydown', (e) => {
   }
 }, true);
 
-// Bridge API: each sheet stores its own undo state on tab switch, so undos
-// don't cross sheet boundaries.
-window.__vsxGetUndoState = function () {
-  _vsxFlushTypingTimer();
-  return {
-    undoStack: _vsxUndoStack.slice(),
-    redoStack: _vsxRedoStack.slice(),
-    lastSnapshot: _vsxLastSnapshot,
-  };
-};
-window.__vsxSetUndoState = function (state) {
+// Bridge API: drop the history, so undo can't go back past the opened file.
+window.__vsxClearUndo = function () {
   if (_vsxTypingTimer) { clearTimeout(_vsxTypingTimer); _vsxTypingTimer = null; }
-  if (state && Array.isArray(state.undoStack)) {
-    _vsxUndoStack = state.undoStack.slice();
-    _vsxRedoStack = Array.isArray(state.redoStack) ? state.redoStack.slice() : [];
-    _vsxLastSnapshot = typeof state.lastSnapshot === 'string'
-      ? state.lastSnapshot : codeEl.value;
-  } else {
-    _vsxUndoStack = [];
-    _vsxRedoStack = [];
-    _vsxLastSnapshot = codeEl.value;
-  }
+  _vsxUndoStack = [];
+  _vsxRedoStack = [];
+  _vsxLastSnapshot = codeEl.value;
   _vsxUpdateUndoBtns();
 };
 window.__vsxSuppressNextInput = function () { _vsxSuppressNext = true; };
 // Bridge API: the next render frames and centers the diagram, as on a first
-// render. Called when a sheet's code is loaded from a file or a tab switch.
+// render. Called when the code is loaded from a file.
 window.__vsxRequestRefit = function () { refitRequested = true; };
 if (typeof ResizeObserver === 'function') {
   new ResizeObserver(() => {
