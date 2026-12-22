@@ -99,15 +99,12 @@
   }
   .app { height: 100vh; display: flex; flex-direction: column; }
   .type-selector { display: flex; align-items: center; gap: 8px; }
-  .type-selector label { font-size: 12px; color: var(--text-secondary); }
   /* In the canvas toolbar: sized like the buttons around it. */
   .header-actions .type-selector { gap: 6px; margin-left: 4px; }
-  .header-actions .type-selector label { font-size: 12px; }
   .header-actions .type-selector select { padding: 3px 6px; font-size: 12px; }
   /* Canvas top bar: the toolbar floats right and the palette flows around it,
      starting on the same row. */
   .canvas-pane > .pane-header {
-    display: block;
     padding: 8px 14px 6px;
     /* Never let the bar squeeze the canvas out of a small panel. */
     max-height: 40%;
@@ -222,8 +219,6 @@
   }
   .right-col.code-hidden > .restore-strip-h { display: flex; }
 
-  /* Pane header hide button — small, unobtrusive */
-  .pane-hide-btn { font-size: 14px; line-height: 1; padding: 2px 8px; }
   .pane {
     border: 0.5px solid var(--border);
     border-radius: var(--radius-lg);
@@ -238,56 +233,31 @@
     border-bottom: 0.5px solid var(--border);
     font-size: 12px;
     color: var(--text-secondary);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
     flex-shrink: 0;
   }
 
   /* Palette: inline content of the canvas top bar, so it wraps around the
      floated toolbar. */
   .palette-group { display: inline; margin-right: 10px; }
-  /* Keeps a group title on the same line as its first item. */
-  .palette-group-head { white-space: nowrap; }
-  .palette-group-title {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-tertiary);
-    margin-right: 6px;
-    vertical-align: middle;
-  }
   .palette-item {
-    background: var(--bg-secondary);
-    border: 0.5px solid var(--border);
+    border: 0.5px solid transparent;
     border-radius: var(--radius-md);
-    padding: 3px 8px;
-    font-size: 12px;
-    white-space: nowrap;
-    cursor: grab;
+    padding: 3px 6px;
+    color: var(--text-secondary);
+    cursor: pointer;
     user-select: none;
     transition: border-color 0.1s, background 0.1s;
     display: inline-flex;
-    align-items: center;
-    gap: 6px;
     margin: 2px 4px 2px 0;
     vertical-align: middle;
   }
-  .palette-item:hover { border-color: var(--border-active); background: var(--bg); }
-  .palette-item:active { cursor: grabbing; }
-  .palette-item.icon-only { padding: 3px 6px; color: var(--text-secondary); cursor: pointer; }
-  .palette-item.icon-only:hover { color: var(--text-primary); }
+  .palette-item:hover { border-color: var(--border); background: var(--bg-secondary); color: var(--text-primary); }
   .palette-item.dragging { opacity: 0.4; }
-  .palette-item.connector { cursor: pointer; }
   .palette-item.connector.armed {
     background: var(--text-info, rgb(23, 95, 165));
     border-color: var(--text-info, rgb(23, 95, 165));
     color: #fff;
   }
-  .palette-item.connector.armed .palette-item-label,
-  .palette-item.connector.armed .palette-item-icon { color: #fff; }
-  .palette-item-label { color: var(--text-primary); }
-  .palette-item-icon { color: var(--text-tertiary); font-family: var(--font-mono); font-size: 11px; flex-shrink: 0; }
 
   /* Canvas */
   /* Over the canvas, not in the toolbar: its changing text would otherwise
@@ -335,23 +305,6 @@
     color: var(--bg) !important;
     border-color: var(--text-info) !important;
   }
-  .pane.fullscreen {
-    position: fixed;
-    inset: 0;
-    z-index: 1500;
-    border-radius: 0;
-    border: none;
-  }
-  body.has-fullscreen .right-col > .pane.code-pane,
-  body.has-fullscreen .right-col > .splitter-h,
-  body.has-fullscreen .right-col > .restore-strip {
-    display: none !important;
-  }
-  body.has-fullscreen .workspace {
-    padding: 0;
-    gap: 0;
-  }
-  body.has-fullscreen .right-col { grid-template-rows: 1fr; }
   .canvas-wrap.drag-over {
     background-color: var(--bg-info);
     box-shadow: inset 0 0 0 2px var(--border-active);
@@ -533,8 +486,13 @@
   .edge-drag-overlay svg { width: 100%; height: 100%; }
 
   /* Code */
+  /* Buttons sit in a narrow column right of the code, so they take no height
+     and never cover the text or its scrollbar. */
+  .pane.code-pane { flex-direction: row; }
+  .code-actions { display: flex; flex-direction: column; gap: 2px; padding: 4px; }
   .code-area {
     flex: 1;
+    min-width: 0;
     border: none;
     outline: none;
     resize: none;
@@ -764,15 +722,13 @@
             <button class="icon-btn" id="zoom-out-btn" title="Zoom out" aria-label="Zoom out"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
             <span class="status" id="zoom-level" style="min-width:38px;text-align:center;">100%</span>
             <button class="icon-btn" id="zoom-in-btn" title="Zoom in" aria-label="Zoom in"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-            <button class="icon-btn" id="fit-btn" title="Fit to view">Fit</button>
-            <button class="icon-btn" id="center-btn" title="Center diagram">Center</button>
-            <button class="icon-btn" id="fullscreen-btn" title="Fullscreen" aria-label="Fullscreen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
-            <button class="icon-btn" id="reset-btn" title="Reset to template">Reset</button>
-            <button class="icon-btn" id="download-svg-btn" title="Download SVG">SVG</button>
-            <button class="icon-btn" id="download-png-btn" title="Download PNG">PNG</button>
+            <button class="icon-btn" id="fit-btn" title="Fit to view" aria-label="Fit to view"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><rect x="7.5" y="8.5" width="9" height="7" fill="currentColor"/></svg></button>
+            <button class="icon-btn" id="center-btn" title="Center diagram" aria-label="Center diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2.5V7M12 17v4.5M2.5 12H7M17 12h4.5"/></svg></button>
+            <button class="icon-btn" id="reset-btn" title="Reset to template" aria-label="Reset to template"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5M4 4v4.5h4.5"/></svg></button>
+            <button class="icon-btn" id="download-svg-btn" title="Download SVG" aria-label="Download SVG"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="14" width="5" height="5"/><rect x="14" y="3" width="5" height="5"/><path d="M4.5 14c0-5 3.5-8.5 9.5-8.5"/><path d="M18 12v9M14.5 17.5l3.5 3.5 3.5-3.5"/></svg></button>
+            <button class="icon-btn" id="download-png-btn" title="Download PNG" aria-label="Download PNG"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H3V4h18v5M3 15.5l5-5 4.5 4.5"/><circle cx="15.5" cy="8.5" r="1"/><path d="M18 12v9M14.5 17.5l3.5 3.5 3.5-3.5"/></svg></button>
             <div class="type-selector">
-              <label for="type">Diagram</label>
-              <select id="type">
+              <select id="type" title="Diagram type" aria-label="Diagram type">
                 <option value="flowchart">Flowchart</option>
                 <option value="sequence">Sequence</option>
                 <option value="class">Class</option>
@@ -786,7 +742,7 @@
                 <option value="timeline">Timeline</option>
                 <option value="quadrant">Quadrant</option>
               </select>
-              <a class="icon-btn" href="https://mermaid.js.org/intro/" target="_blank" rel="noopener">Docs <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+              <a class="icon-btn" href="https://mermaid.js.org/intro/" target="_blank" rel="noopener" title="Mermaid documentation" aria-label="Mermaid documentation"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/></svg></a>
             </div>
           </div>
           <div id="palette"></div>
@@ -800,14 +756,11 @@
       <div class="splitter-h" id="splitter-h" title="Drag to resize code panel"></div>
 
       <div class="pane code-pane">
-        <div class="pane-header">
-          <span>Mermaid code</span>
-          <div class="header-actions">
-            <button class="icon-btn" id="copy-btn" title="Copy code">Copy</button>
-            <button class="icon-btn pane-hide-btn" id="hide-code-btn" title="Hide code panel">−</button>
-          </div>
+        <textarea class="code-area" id="code" spellcheck="false" aria-label="Mermaid code"></textarea>
+        <div class="code-actions">
+          <button class="icon-btn" id="hide-code-btn" title="Hide code panel" aria-label="Hide code panel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="icon-btn" id="copy-btn" title="Copy code" aria-label="Copy code"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg></button>
         </div>
-        <textarea class="code-area" id="code" spellcheck="false"></textarea>
       </div>
 
       <div class="restore-strip restore-strip-h" id="show-code-strip" title="Show code panel">Show code <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></div>
@@ -4281,9 +4234,9 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
 //   block - multi-line wrapper (subgraph, alt, loop, ...)
 //   line  - generic single line, just appended
 //
-// iconOnly groups show no title, and their items show their NODE_ICONS drawing
-// alone, with the label as tooltip.
-const NODE_ICONS = {
+// Items show only their PALETTE_ICONS drawing (`svg`), with the label as
+// tooltip; the group title is just the accessible name of the group.
+const PALETTE_ICONS = {
   box:        '<rect x="3" y="6" width="18" height="12"/>',
   diamond:    '<path d="M12 3l9 9-9 9-9-9z"/>',
   rounded:    '<rect x="3" y="6" width="18" height="12" rx="3.5"/>',
@@ -4294,6 +4247,63 @@ const NODE_ICONS = {
   hexagon:    '<path d="M7 5h10l4 7-4 7H7l-4-7z"/>',
   branch:     '<circle cx="5" cy="12" r="2.5"/><path d="M7.5 12H20M10 12c4 0 3-6 10-6M10 12c4 0 3 6 10 6"/>',
   cloud:      '<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.5A3.8 3.8 0 0 1 17.5 18.5z"/>',
+  arrow:      '<path d="M3 12h18M15 6l6 6-6 6"/>',
+  arrowLabel: '<path d="M1.5 12H5M15 12h7.5M18.5 8l4 4-4 4"/><rect x="5" y="8" width="10" height="8" rx="1.5"/>',
+  arrowDash:  '<path d="M2 12h3M8.5 12h3M15 12h6M15 6l6 6-6 6"/>',
+  arrowThick: '<path d="M3 12h17M14 6l6 6-6 6" stroke-width="3.6"/>',
+  subgraph:   '<rect x="2.5" y="4" width="19" height="16" rx="1.5" stroke-dasharray="3 3.5"/><rect x="8" y="9" width="8" height="6"/>',
+  participant: '<rect x="4" y="3" width="16" height="7"/><path d="M12 10v11" stroke-dasharray="3 3.5"/>',
+  actor:      '<circle cx="12" cy="5" r="2.8"/><path d="M12 8v7.5M6 11h12M7.5 21l4.5-5.5 4.5 5.5"/>',
+  msgSync:    '<path d="M3 4v16M21 4v16M3 12h10"/><path d="M13 8l5.5 4-5.5 4z" fill="currentColor"/>',
+  msgReply:   '<path d="M3 4v16M21 4v16M20 12h-2M14.5 12h-3"/><path d="M11 8l-5.5 4 5.5 4z" fill="currentColor"/>',
+  msgActivate: '<path d="M3 4v16M3 8h10M10 4.5L13.5 8 10 11.5"/><rect x="16" y="7" width="5" height="13"/>',
+  msgDeactivate: '<path d="M3 4v16M13.5 16h-2M8.5 16H6M9 12.5L5.5 16 9 19.5"/><rect x="16" y="4" width="5" height="13"/>',
+  msgAsync:   '<path d="M3 4v16M21 4v16M3 12h14.5M13 7.5l4.5 4.5-4.5 4.5"/>',
+  note:       '<path d="M4 4h16v11l-5 5H4zM20 15h-5v5"/>',
+  loop:       '<path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5M20 4v4.5h-4.5"/>',
+  alt:        '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 12h18" stroke-dasharray="3 3.5"/>',
+  opt:        '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9.7 9.8a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.8-1.2 1.6M12 16.4v.1"/>',
+  par:        '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M8.5 7.5v8M6.3 13.5l2.2 2.3 2.2-2.3M15.5 7.5v8M13.3 13.5l2.2 2.3 2.2-2.3"/>',
+  classBlock: '<path d="M4 3h16v18H4zM4 8.5h16M4 14.5h16"/>',
+  classEmpty: '<path d="M4 5h16v14H4zM4 10.5h16"/>',
+  inherit:    '<path d="M2.5 12l7.5-5v10zM10 12h11.5"/>',
+  compose:    '<path d="M2 12l5-4 5 4-5 4z" fill="currentColor"/><path d="M12 12h10"/>',
+  aggregate:  '<path d="M2 12l5-4 5 4-5 4zM12 12h10"/>',
+  realize:    '<path d="M2.5 12l7.5-5v10zM13 12h2.5M19 12h2.5"/>',
+  oneToMany:  '<path d="M4 5.5L6 4v7M18 4v7M15 5.8l6 3.4M21 5.8l-6 3.4M3 17h18M17.5 13.5L21 17l-3.5 3.5"/>',
+  oneToOne:   '<path d="M4 5.5L6 4v7M16.5 5.5l2-1.5v7M3 17h18M17.5 13.5L21 17l-3.5 3.5"/>',
+  composite:  '<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M2.5 9h19"/><rect x="8" y="12" width="8" height="5" rx="1.5"/>',
+  stateStart: '<circle cx="5.5" cy="12" r="3.5" fill="currentColor"/><path d="M12 12h9.5M17 7.5l4.5 4.5-4.5 4.5"/>',
+  stateEnd:   '<path d="M2 12h9M7 8l4 4-4 4"/><circle cx="18" cy="12" r="4"/><circle cx="18" cy="12" r="1" fill="currentColor"/>',
+  entity:     '<path d="M3 4h18v16H3zM3 9h18M3 14.5h18M10 9v11"/>',
+  erOneMany:  '<path d="M2 12h9M4 8v8M7.5 8v8M15.5 12H22M22 7l-6 5 6 5"/><circle cx="13.2" cy="12" r="2.2"/>',
+  erOneOne:   '<path d="M2 12h20M4.5 8v8M8 8v8M16 8v8M19.5 8v8"/>',
+  erManyMany: '<path d="M2 7l4.5 5L2 17M2 12h4.5M22 7l-4.5 5 4.5 5M22 12h-4.5M11 12h2"/><circle cx="8.8" cy="12" r="2.2"/><circle cx="15.2" cy="12" r="2.2"/>',
+  erZeroOne:  '<path d="M2 12h4.5M4 8v8M11 12h11M16 8v8M19.5 8v8"/><circle cx="8.8" cy="12" r="2.2"/>',
+  erOneOrMany: '<path d="M2 12h20M4 8v8M7.5 8v8M13 8v8M22 7l-6 5 6 5"/>',
+  title:      '<path d="M5 8V5h14v3M12 5v14M9 19h6"/>',
+  calendar:   '<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
+  section:    '<rect x="3" y="4" width="18" height="6" fill="currentColor"/><path d="M3 15h18M3 20h12"/>',
+  task:       '<path d="M3 4v16"/><rect x="6.5" y="8.5" width="14.5" height="7" rx="1"/>',
+  taskAfter:  '<rect x="2.5" y="4" width="10" height="6" rx="1"/><rect x="12" y="14" width="9.5" height="6" rx="1"/><path d="M5.5 10v7H9M7 14.8L9.2 17 7 19.2"/>',
+  milestone:  '<path d="M12 5l7 7-7 7-7-7z" fill="currentColor"/>',
+  critical:   '<path d="M12 4l9.5 16h-19zM12 10v4.5M12 17.2v.1"/>',
+  done:       '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12l3 3 5-6"/>',
+  active:     '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/>',
+  slice:      '<path d="M10.5 13.5V5a8.5 8.5 0 1 0 8.5 8.5z"/><path d="M14.5 2.5v7h7a7 7 0 0 0-7-7z" fill="currentColor"/>',
+  smiley:     '<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.8 2.3 2.6 4 2.6s3-.8 4-2.6M9 9.2v.1M15 9.2v.1"/>',
+  people:     '<circle cx="9" cy="8" r="3.3"/><path d="M2.5 20c0-4 2.6-6 6.5-6s6.5 2 6.5 6M16 4.9a3.3 3.3 0 0 1 0 6.2M18 14.4c2.2.8 3.5 2.7 3.5 5.6"/>',
+  commit:     '<circle cx="12" cy="12" r="4"/><path d="M2 12h6M16 12h6"/>',
+  commitId:   '<circle cx="12" cy="7" r="3.5"/><path d="M2 7h6.5M15.5 7H22M5 15.5h14M8 20h8"/>',
+  tag:        '<path d="M3.5 3.5h8l9 9-8 8-9-9z"/><circle cx="8" cy="8" r="1" fill="currentColor"/>',
+  gitBranch:  '<circle cx="6" cy="5" r="2.3"/><circle cx="6" cy="19" r="2.3"/><circle cx="18" cy="7" r="2.3"/><path d="M6 7.3v9.4M18 9.3c0 4.5-5 4.7-9 5.7-1.5.4-2.5 1-3 1.7"/>',
+  checkout:   '<path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4"/>',
+  gitMerge:   '<circle cx="6" cy="5" r="2.3"/><circle cx="6" cy="19" r="2.3"/><circle cx="18" cy="14" r="2.3"/><path d="M6 7.3v9.4M6 7.3c.5 4.2 4 6.7 9.7 6.7"/>',
+  event:      '<path d="M2 6h20M12 8.5v5"/><circle cx="12" cy="6" r="2.5" fill="currentColor"/><rect x="5" y="13.5" width="14" height="7" rx="1"/>',
+  xAxis:      '<path d="M3 18h18M17.5 14.5L21 18l-3.5 3.5M9 4l6 8M15 4l-6 8"/>',
+  yAxis:      '<path d="M6 21V3M2.5 6.5L6 3l3.5 3.5M13 9l3.5 5M20 9l-5.5 9"/>',
+  quadrant:   '<path d="M3 3h18v18H3zM12 3v18M3 12h18"/><path d="M12 3h9v9h-9z" fill="currentColor"/>',
+  point:      '<path d="M4 3v17h17"/><circle cx="13" cy="10.5" r="2.3" fill="currentColor"/>',
 };
 const DIAGRAM_TYPES = {
   flowchart: {
@@ -4304,7 +4314,7 @@ const DIAGRAM_TYPES = {
     B -->|No| D[Debug]
     D --> B`,
     groups: [
-      { title: 'Nodes', iconOnly: true, items: [
+      { title: 'Nodes', items: [
         { label: 'Process box',     kind: 'node', shape: ['[', ']'],   svg: 'box' },
         { label: 'Decision',        kind: 'node', shape: ['{', '}'],   svg: 'diamond' },
         { label: 'Rounded',         kind: 'node', shape: ['(', ')'],   svg: 'rounded' },
@@ -4315,13 +4325,13 @@ const DIAGRAM_TYPES = {
         { label: 'Hexagon',         kind: 'node', shape: ['{{', '}}'], svg: 'hexagon' },
       ]},
       { title: 'Edges', items: [
-        { label: 'Arrow',           kind: 'line', connector: true, snippet: 'A --> B',           icon: '-->' },
-        { label: 'Labeled arrow',   kind: 'line', connector: true, snippet: 'A -->|label| B',    icon: '-->|' },
-        { label: 'Dashed',          kind: 'line', connector: true, snippet: 'A -.-> B',          icon: '-.->' },
-        { label: 'Thick',           kind: 'line', connector: true, snippet: 'A ==> B',           icon: '==>' },
+        { label: 'Arrow',           kind: 'line', connector: true, snippet: 'A --> B',           svg: 'arrow' },
+        { label: 'Labeled arrow',   kind: 'line', connector: true, snippet: 'A -->|label| B',    svg: 'arrowLabel' },
+        { label: 'Dashed',          kind: 'line', connector: true, snippet: 'A -.-> B',          svg: 'arrowDash' },
+        { label: 'Thick',           kind: 'line', connector: true, snippet: 'A ==> B',           svg: 'arrowThick' },
       ]},
       { title: 'Containers', items: [
-        { label: 'Subgraph',        kind: 'block', snippet: 'subgraph SG[Group]\n    n1[Item]\nend', icon: '{}' },
+        { label: 'Subgraph',        kind: 'block', snippet: 'subgraph SG[Group]\n    n1[Item]\nend', svg: 'subgraph' },
       ]},
     ],
   },
@@ -4338,22 +4348,22 @@ const DIAGRAM_TYPES = {
     API-->>User: 200 OK`,
     groups: [
       { title: 'Actors', items: [
-        { label: 'Participant',     kind: 'line', snippet: 'participant A',     icon: 'p' },
-        { label: 'Actor',           kind: 'line', snippet: 'actor User',        icon: 'a' },
+        { label: 'Participant',     kind: 'line', snippet: 'participant A',     svg: 'participant' },
+        { label: 'Actor',           kind: 'line', snippet: 'actor User',        svg: 'actor' },
       ]},
       { title: 'Messages', items: [
-        { label: 'Message (sync)',  kind: 'line', connector: true, snippet: 'A->>B: message',    icon: '->>' },
-        { label: 'Reply (dashed)',  kind: 'line', connector: true, snippet: 'B-->>A: reply',     icon: '-->>' },
-        { label: 'Activate',        kind: 'line', connector: true, snippet: 'A->>+B: request',   icon: '->>+' },
-        { label: 'Deactivate',      kind: 'line', connector: true, snippet: 'B-->>-A: response', icon: '-->>-' },
-        { label: 'Async',           kind: 'line', connector: true, snippet: 'A-)B: async',       icon: '-)' },
+        { label: 'Message (sync)',  kind: 'line', connector: true, snippet: 'A->>B: message',    svg: 'msgSync' },
+        { label: 'Reply (dashed)',  kind: 'line', connector: true, snippet: 'B-->>A: reply',     svg: 'msgReply' },
+        { label: 'Activate',        kind: 'line', connector: true, snippet: 'A->>+B: request',   svg: 'msgActivate' },
+        { label: 'Deactivate',      kind: 'line', connector: true, snippet: 'B-->>-A: response', svg: 'msgDeactivate' },
+        { label: 'Async',           kind: 'line', connector: true, snippet: 'A-)B: async',       svg: 'msgAsync' },
       ]},
       { title: 'Blocks', items: [
-        { label: 'Note',            kind: 'line',  snippet: 'Note over A,B: note here',                   icon: 'note' },
-        { label: 'Loop',            kind: 'block', snippet: 'loop every minute\n    \nend',              icon: 'loop' },
-        { label: 'Alt / else',      kind: 'block', snippet: 'alt success\n    \nelse failure\n    \nend', icon: 'alt' },
-        { label: 'Opt',             kind: 'block', snippet: 'opt if condition\n    \nend',               icon: 'opt' },
-        { label: 'Parallel',        kind: 'block', snippet: 'par task one\n    \nand task two\n    \nend', icon: 'par' },
+        { label: 'Note',            kind: 'line',  snippet: 'Note over A,B: note here',                   svg: 'note' },
+        { label: 'Loop',            kind: 'block', snippet: 'loop every minute\n    \nend',              svg: 'loop' },
+        { label: 'Alt / else',      kind: 'block', snippet: 'alt success\n    \nelse failure\n    \nend', svg: 'alt' },
+        { label: 'Opt',             kind: 'block', snippet: 'opt if condition\n    \nend',               svg: 'opt' },
+        { label: 'Parallel',        kind: 'block', snippet: 'par task one\n    \nand task two\n    \nend', svg: 'par' },
       ]},
     ],
   },
@@ -4373,20 +4383,20 @@ const DIAGRAM_TYPES = {
     Animal <|-- Dog`,
     groups: [
       { title: 'Class', items: [
-        { label: 'Class block',     kind: 'block', snippet: 'class Name {\n    +String field\n    +method() void\n}', icon: 'class' },
-        { label: 'Empty class',     kind: 'line',  snippet: 'class Name',                                              icon: 'cls' },
+        { label: 'Class block',     kind: 'block', snippet: 'class Name {\n    +String field\n    +method() void\n}', svg: 'classBlock' },
+        { label: 'Empty class',     kind: 'line',  snippet: 'class Name',                                              svg: 'classEmpty' },
       ]},
       { title: 'Relations', items: [
-        { label: 'Inheritance',     kind: 'line', connector: true, snippet: 'A <|-- B',            icon: '<|--' },
-        { label: 'Composition',     kind: 'line', connector: true, snippet: 'A *-- B',             icon: '*--' },
-        { label: 'Aggregation',     kind: 'line', connector: true, snippet: 'A o-- B',             icon: 'o--' },
-        { label: 'Association',     kind: 'line', connector: true, snippet: 'A --> B',             icon: '-->' },
-        { label: 'Dependency',      kind: 'line', connector: true, snippet: 'A ..> B',             icon: '..>' },
-        { label: 'Realization',     kind: 'line', connector: true, snippet: 'A <|.. B',            icon: '<|..' },
+        { label: 'Inheritance',     kind: 'line', connector: true, snippet: 'A <|-- B',            svg: 'inherit' },
+        { label: 'Composition',     kind: 'line', connector: true, snippet: 'A *-- B',             svg: 'compose' },
+        { label: 'Aggregation',     kind: 'line', connector: true, snippet: 'A o-- B',             svg: 'aggregate' },
+        { label: 'Association',     kind: 'line', connector: true, snippet: 'A --> B',             svg: 'arrow' },
+        { label: 'Dependency',      kind: 'line', connector: true, snippet: 'A ..> B',             svg: 'arrowDash' },
+        { label: 'Realization',     kind: 'line', connector: true, snippet: 'A <|.. B',            svg: 'realize' },
       ]},
       { title: 'Cardinality', items: [
-        { label: 'One-to-many',     kind: 'line', connector: true, snippet: 'A "1" --> "*" B : has',     icon: '1..*' },
-        { label: 'One-to-one',      kind: 'line', connector: true, snippet: 'A "1" --> "1" B : owns',    icon: '1..1' },
+        { label: 'One-to-many',     kind: 'line', connector: true, snippet: 'A "1" --> "*" B : has',     svg: 'oneToMany' },
+        { label: 'One-to-one',      kind: 'line', connector: true, snippet: 'A "1" --> "1" B : owns',    svg: 'oneToOne' },
       ]},
     ],
   },
@@ -4402,18 +4412,18 @@ const DIAGRAM_TYPES = {
     Error --> Idle : retry`,
     groups: [
       { title: 'States', items: [
-        { label: 'Simple state',    kind: 'line',  snippet: 'state Name',                                         icon: 's' },
-        { label: 'Composite',       kind: 'block', snippet: 'state Outer {\n    \n}',                             icon: '{}' },
-        { label: 'Choice',          kind: 'line',  snippet: 'state choice <<choice>>',                            icon: 'cx' },
+        { label: 'Simple state',    kind: 'line',  snippet: 'state Name',                                         svg: 'rounded' },
+        { label: 'Composite',       kind: 'block', snippet: 'state Outer {\n    \n}',                             svg: 'composite' },
+        { label: 'Choice',          kind: 'line',  snippet: 'state choice <<choice>>',                            svg: 'diamond' },
       ]},
       { title: 'Transitions', items: [
-        { label: 'Start → state',   kind: 'line', snippet: '[*] --> Idle',        icon: '[*]→' },
-        { label: 'State → end',     kind: 'line', snippet: 'Idle --> [*]',        icon: '→[*]' },
-        { label: 'Transition',      kind: 'line', connector: true, snippet: 'A --> B',             icon: '-->' },
-        { label: 'Labeled',         kind: 'line', connector: true, snippet: 'A --> B : event',     icon: '-->:' },
+        { label: 'Start → state',   kind: 'line', snippet: '[*] --> Idle',        svg: 'stateStart' },
+        { label: 'State → end',     kind: 'line', snippet: 'Idle --> [*]',        svg: 'stateEnd' },
+        { label: 'Transition',      kind: 'line', connector: true, snippet: 'A --> B',             svg: 'arrow' },
+        { label: 'Labeled',         kind: 'line', connector: true, snippet: 'A --> B : event',     svg: 'arrowLabel' },
       ]},
       { title: 'Notes', items: [
-        { label: 'Note',            kind: 'line', snippet: 'note right of A : note text', icon: 'n' },
+        { label: 'Note',            kind: 'line', snippet: 'note right of A : note text', svg: 'note' },
       ]},
     ],
   },
@@ -4433,15 +4443,15 @@ const DIAGRAM_TYPES = {
     }`,
     groups: [
       { title: 'Entity', items: [
-        { label: 'Entity with fields', kind: 'block', snippet: 'ENTITY {\n    string field1\n    int field2\n}', icon: '{}' },
-        { label: 'Empty entity',       kind: 'line',  snippet: 'ENTITY',                                          icon: 'E' },
+        { label: 'Entity with fields', kind: 'block', snippet: 'ENTITY {\n    string field1\n    int field2\n}', svg: 'entity' },
+        { label: 'Empty entity',       kind: 'line',  snippet: 'ENTITY',                                          svg: 'box' },
       ]},
       { title: 'Relations', items: [
-        { label: 'One-to-many',     kind: 'line', connector: true, snippet: 'A ||--o{ B : has',    icon: '||..o{' },
-        { label: 'One-to-one',      kind: 'line', connector: true, snippet: 'A ||--|| B : owns',   icon: '||..||' },
-        { label: 'Many-to-many',    kind: 'line', connector: true, snippet: 'A }o--o{ B : tags',   icon: '}o..o{' },
-        { label: 'Zero-or-one',     kind: 'line', connector: true, snippet: 'A |o--|| B : may',    icon: '|o..||' },
-        { label: 'One-or-many',     kind: 'line', connector: true, snippet: 'A ||--|{ B : must',   icon: '||..|{' },
+        { label: 'One-to-many',     kind: 'line', connector: true, snippet: 'A ||--o{ B : has',    svg: 'erOneMany' },
+        { label: 'One-to-one',      kind: 'line', connector: true, snippet: 'A ||--|| B : owns',   svg: 'erOneOne' },
+        { label: 'Many-to-many',    kind: 'line', connector: true, snippet: 'A }o--o{ B : tags',   svg: 'erManyMany' },
+        { label: 'Zero-or-one',     kind: 'line', connector: true, snippet: 'A |o--|| B : may',    svg: 'erZeroOne' },
+        { label: 'One-or-many',     kind: 'line', connector: true, snippet: 'A ||--|{ B : must',   svg: 'erOneOrMany' },
       ]},
     ],
   },
@@ -4463,17 +4473,17 @@ const DIAGRAM_TYPES = {
     QA                :crit, 2026-06-10, 5d`,
     groups: [
       { title: 'Structure', items: [
-        { label: 'Title',           kind: 'line', snippet: 'title Project plan',           icon: 't' },
-        { label: 'Date format',     kind: 'line', snippet: 'dateFormat YYYY-MM-DD',        icon: 'fmt' },
-        { label: 'Section',         kind: 'line', snippet: 'section Phase name',           icon: '§' },
+        { label: 'Title',           kind: 'line', snippet: 'title Project plan',           svg: 'title' },
+        { label: 'Date format',     kind: 'line', snippet: 'dateFormat YYYY-MM-DD',        svg: 'calendar' },
+        { label: 'Section',         kind: 'line', snippet: 'section Phase name',           svg: 'section' },
       ]},
       { title: 'Tasks', items: [
-        { label: 'Task',            kind: 'line', snippet: 'Task name :a1, 2026-05-15, 5d',         icon: 'task' },
-        { label: 'After previous',  kind: 'line', snippet: 'Task name :after a1, 7d',               icon: '→task' },
-        { label: 'Milestone',       kind: 'line', snippet: 'Milestone :milestone, 2026-05-20, 0d',  icon: '◆' },
-        { label: 'Critical',        kind: 'line', snippet: 'Critical task :crit, 2026-05-15, 3d',   icon: '!' },
-        { label: 'Done',            kind: 'line', snippet: 'Past task :done, 2026-05-01, 5d',       icon: '✓' },
-        { label: 'Active',          kind: 'line', snippet: 'Current task :active, 2026-05-10, 5d',  icon: '▶' },
+        { label: 'Task',            kind: 'line', snippet: 'Task name :a1, 2026-05-15, 5d',         svg: 'task' },
+        { label: 'After previous',  kind: 'line', snippet: 'Task name :after a1, 7d',               svg: 'taskAfter' },
+        { label: 'Milestone',       kind: 'line', snippet: 'Milestone :milestone, 2026-05-20, 0d',  svg: 'milestone' },
+        { label: 'Critical',        kind: 'line', snippet: 'Critical task :crit, 2026-05-15, 3d',   svg: 'critical' },
+        { label: 'Done',            kind: 'line', snippet: 'Past task :done, 2026-05-01, 5d',       svg: 'done' },
+        { label: 'Active',          kind: 'line', snippet: 'Current task :active, 2026-05-10, 5d',  svg: 'active' },
       ]},
     ],
   },
@@ -4488,10 +4498,10 @@ const DIAGRAM_TYPES = {
     "Other" : 3`,
     groups: [
       { title: 'Structure', items: [
-        { label: 'Title',           kind: 'line', snippet: 'title Pie title',     icon: 't' },
+        { label: 'Title',           kind: 'line', snippet: 'title Pie title',     svg: 'title' },
       ]},
       { title: 'Slices', items: [
-        { label: 'Slice',           kind: 'line', snippet: '"Label" : 25',        icon: '◔' },
+        { label: 'Slice',           kind: 'line', snippet: '"Label" : 25',        svg: 'slice' },
       ]},
     ],
   },
@@ -4510,12 +4520,12 @@ const DIAGRAM_TYPES = {
         Receive ticket: 5: User, Email`,
     groups: [
       { title: 'Structure', items: [
-        { label: 'Title',           kind: 'line', snippet: 'title My journey',                        icon: 't' },
-        { label: 'Section',         kind: 'line', snippet: 'section Phase',                           icon: '§' },
+        { label: 'Title',           kind: 'line', snippet: 'title My journey',                        svg: 'title' },
+        { label: 'Section',         kind: 'line', snippet: 'section Phase',                           svg: 'section' },
       ]},
       { title: 'Tasks', items: [
-        { label: 'Task',            kind: 'line', snippet: 'Task name: 5: Actor',                     icon: '★' },
-        { label: 'Multi-actor',     kind: 'line', snippet: 'Task name: 3: User, System',              icon: '★★' },
+        { label: 'Task',            kind: 'line', snippet: 'Task name: 5: Actor',                     svg: 'smiley' },
+        { label: 'Multi-actor',     kind: 'line', snippet: 'Task name: 3: User, System',              svg: 'people' },
       ]},
     ],
   },
@@ -4534,7 +4544,7 @@ const DIAGRAM_TYPES = {
       Design
       Engineering`,
     groups: [
-      { title: 'Nodes', iconOnly: true, items: [
+      { title: 'Nodes', items: [
         { label: 'Root (circle)',   kind: 'line', snippet: 'root((Title))',           svg: 'circle' },
         { label: 'Branch',          kind: 'line', snippet: 'Branch label',            svg: 'branch' },
         { label: 'Square node',     kind: 'line', snippet: '[Square]',                svg: 'box' },
@@ -4557,14 +4567,14 @@ const DIAGRAM_TYPES = {
     commit id: "release"`,
     groups: [
       { title: 'Commits', items: [
-        { label: 'Commit',          kind: 'line', snippet: 'commit',                          icon: '●' },
-        { label: 'Commit with id',  kind: 'line', snippet: 'commit id: "msg"',                icon: '●id' },
-        { label: 'Tagged commit',   kind: 'line', snippet: 'commit tag: "v1.0"',              icon: 'tag' },
+        { label: 'Commit',          kind: 'line', snippet: 'commit',                          svg: 'commit' },
+        { label: 'Commit with id',  kind: 'line', snippet: 'commit id: "msg"',                svg: 'commitId' },
+        { label: 'Tagged commit',   kind: 'line', snippet: 'commit tag: "v1.0"',              svg: 'tag' },
       ]},
       { title: 'Branches', items: [
-        { label: 'Branch',          kind: 'line', snippet: 'branch feature',                  icon: '├' },
-        { label: 'Checkout',        kind: 'line', snippet: 'checkout main',                   icon: '⇄' },
-        { label: 'Merge',           kind: 'line', snippet: 'merge feature',                   icon: '⇆' },
+        { label: 'Branch',          kind: 'line', snippet: 'branch feature',                  svg: 'gitBranch' },
+        { label: 'Checkout',        kind: 'line', snippet: 'checkout main',                   svg: 'checkout' },
+        { label: 'Merge',           kind: 'line', snippet: 'merge feature',                   svg: 'gitMerge' },
       ]},
     ],
   },
@@ -4582,11 +4592,11 @@ const DIAGRAM_TYPES = {
         2026 : Series B`,
     groups: [
       { title: 'Structure', items: [
-        { label: 'Title',           kind: 'line', snippet: 'title Timeline title',                            icon: 't' },
-        { label: 'Section',         kind: 'line', snippet: 'section Era name',                                icon: '§' },
+        { label: 'Title',           kind: 'line', snippet: 'title Timeline title',                            svg: 'title' },
+        { label: 'Section',         kind: 'line', snippet: 'section Era name',                                svg: 'section' },
       ]},
       { title: 'Events', items: [
-        { label: 'Event',           kind: 'line', snippet: '2026 : Event description',                        icon: '|' },
+        { label: 'Event',           kind: 'line', snippet: '2026 : Event description',                        svg: 'event' },
       ]},
     ],
   },
@@ -4607,15 +4617,15 @@ const DIAGRAM_TYPES = {
     Campaign D: [0.78, 0.34]`,
     groups: [
       { title: 'Structure', items: [
-        { label: 'Title',           kind: 'line', snippet: 'title Chart title',                               icon: 't' },
-        { label: 'X-axis',          kind: 'line', snippet: 'x-axis Low --> High',                             icon: 'x' },
-        { label: 'Y-axis',          kind: 'line', snippet: 'y-axis Low --> High',                             icon: 'y' },
+        { label: 'Title',           kind: 'line', snippet: 'title Chart title',                               svg: 'title' },
+        { label: 'X-axis',          kind: 'line', snippet: 'x-axis Low --> High',                             svg: 'xAxis' },
+        { label: 'Y-axis',          kind: 'line', snippet: 'y-axis Low --> High',                             svg: 'yAxis' },
       ]},
       { title: 'Quadrants', items: [
-        { label: 'Quadrant label',  kind: 'line', snippet: 'quadrant-1 Top right',                            icon: 'Q' },
+        { label: 'Quadrant label',  kind: 'line', snippet: 'quadrant-1 Top right',                            svg: 'quadrant' },
       ]},
       { title: 'Points', items: [
-        { label: 'Data point',      kind: 'line', snippet: 'Label: [0.5, 0.5]',                               icon: '•' },
+        { label: 'Data point',      kind: 'line', snippet: 'Label: [0.5, 0.5]',                               svg: 'point' },
       ]},
     ],
   },
@@ -6253,18 +6263,6 @@ const modalDelete   = document.getElementById('modal-delete');
 let modalOnApply = null;
 let modalOnDelete = null;
 
-// The modal normally lives at the end of <body>. When a dialog opens while
-// the canvas is in (native or CSS) fullscreen, that body-level node renders
-// behind / outside the fullscreen layer, so we temporarily move it into the
-// fullscreen container and restore it afterward.
-let modalHomeParent = null, modalHomeNext = null;
-
-function fullscreenContainer() {
-  if (document.fullscreenElement) return document.fullscreenElement;
-  const fs = document.querySelector('.pane.fullscreen');
-  return fs || null;
-}
-
 function closeModal() {
   modalBackdrop.hidden = true;
   modalBody.innerHTML = '';
@@ -6272,12 +6270,6 @@ function closeModal() {
   modalOnDelete = null;
   modalDelete.hidden = true;
   modalDelete.textContent = 'Delete';
-  // Return the modal to its original DOM home if it was relocated.
-  if (modalHomeParent) {
-    modalHomeParent.insertBefore(modalBackdrop, modalHomeNext);
-    modalHomeParent = null;
-    modalHomeNext = null;
-  }
 }
 modalCancel.addEventListener('click', closeModal);
 modalBackdrop.addEventListener('mousedown', (e) => {
@@ -6593,15 +6585,6 @@ function openModal(title, fields, onApply, focusField, opts) {
   } else {
     modalOnDelete = null;
     modalDelete.hidden = true;
-  }
-
-  // If a fullscreen layer is active, relocate the modal inside it so it isn't
-  // hidden behind the fullscreen element. Remember where to put it back.
-  const fsEl = fullscreenContainer();
-  if (fsEl && !fsEl.contains(modalBackdrop)) {
-    modalHomeParent = modalBackdrop.parentNode;
-    modalHomeNext = modalBackdrop.nextSibling;
-    fsEl.appendChild(modalBackdrop);
   }
 
   modalBackdrop.hidden = false;
@@ -7080,15 +7063,8 @@ function renderPalette(typeKey) {
     const groupEl = document.createElement('div');
     groupEl.className = 'palette-group';
 
-    const headEl = document.createElement('span');
-    headEl.className = 'palette-group-head';
-    if (!group.iconOnly) {
-      const titleEl = document.createElement('span');
-      titleEl.className = 'palette-group-title';
-      titleEl.textContent = group.title;
-      headEl.appendChild(titleEl);
-    }
-    groupEl.appendChild(headEl);
+    groupEl.setAttribute('role', 'group');
+    groupEl.setAttribute('aria-label', group.title);
 
     group.items.forEach((item, ii) => {
       const itemEl = document.createElement('div');
@@ -7097,28 +7073,12 @@ function renderPalette(typeKey) {
       itemEl.draggable = !isConnector;
       itemEl.dataset.gi = gi;
       itemEl.dataset.ii = ii;
-      itemEl.title = isConnector
-        ? 'Click to arm; drag between nodes to connect'
-        : 'Drag onto canvas or click to append';
-
-      if (group.iconOnly) {
-        itemEl.classList.add('icon-only');
-        itemEl.title = `${item.label} — ${itemEl.title.toLowerCase()}`;
-        itemEl.setAttribute('role', 'button');
-        itemEl.setAttribute('aria-label', item.label);
-        itemEl.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + NODE_ICONS[item.svg] + '</svg>';
-      } else {
-        const labelEl = document.createElement('span');
-        labelEl.className = 'palette-item-label';
-        labelEl.textContent = item.label;
-
-        const iconEl = document.createElement('span');
-        iconEl.className = 'palette-item-icon';
-        iconEl.textContent = item.icon || '';
-
-        itemEl.appendChild(labelEl);
-        itemEl.appendChild(iconEl);
-      }
+      itemEl.title = item.label + (isConnector
+        ? ' — click to arm; drag between nodes to connect'
+        : ' — drag onto canvas or click to append');
+      itemEl.setAttribute('role', 'button');
+      itemEl.setAttribute('aria-label', item.label);
+      itemEl.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PALETTE_ICONS[item.svg] + '</svg>';
 
       if (isConnector) {
         itemEl.addEventListener('click', () => armConnector(item, itemEl));
@@ -7136,7 +7096,7 @@ function renderPalette(typeKey) {
         });
       }
 
-      (ii === 0 ? headEl : groupEl).appendChild(itemEl);
+      groupEl.appendChild(itemEl);
     });
 
     paletteEl.appendChild(groupEl);
@@ -7305,7 +7265,7 @@ codeEl.addEventListener('keydown', (e) => {
 });
 
 // ============================================================================
-// Zoom, pan, fit-to-view, fullscreen
+// Zoom, pan, fit-to-view
 // ============================================================================
 let zoomScale = 1;
 let hasFittedOnce = false;
@@ -7519,76 +7479,6 @@ document.addEventListener('keyup', (e) => {
     spaceHeld = false;
     // Only drop the cursor class if the persistent hand tool isn't on.
     if (!handTool) canvasWrap.classList.remove('hand-tool');
-  }
-});
-
-// Fullscreen: prefer the native Fullscreen API, fall back to a CSS overlay
-// (e.g. in sandboxed iframes where requestFullscreen is blocked).
-const canvasPane = canvasWrap.closest('.pane');
-const fsBtn = document.getElementById('fullscreen-btn');
-let cssFsActive = false;
-const FS_ENTER_ICON = fsBtn.innerHTML;
-const FS_EXIT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4"/></svg>';
-// Swap the icon and its label between "enter" and "exit" fullscreen.
-function setFsIcon(on) {
-  fsBtn.innerHTML = on ? FS_EXIT_ICON : FS_ENTER_ICON;
-  const label = on ? 'Exit fullscreen' : 'Fullscreen';
-  fsBtn.title = label;
-  fsBtn.setAttribute('aria-label', label);
-}
-
-function isNativeFs() {
-  return document.fullscreenElement === canvasPane;
-}
-function enterCssFs() {
-  cssFsActive = true;
-  canvasPane.classList.add('fullscreen');
-  document.body.classList.add('has-fullscreen');
-  setFsIcon(true);
-  setTimeout(fitToView, 60);
-}
-// If the modal was relocated into a fullscreen layer and we're leaving
-// fullscreen while it's still open, move it back to its body home so it
-// doesn't get torn out / stranded.
-function restoreModalHome() {
-  if (modalHomeParent && !modalBackdrop.hidden) {
-    modalHomeParent.insertBefore(modalBackdrop, modalHomeNext);
-    modalHomeParent = null;
-    modalHomeNext = null;
-  } else if (modalHomeParent && modalBackdrop.hidden) {
-    modalHomeParent = null;
-    modalHomeNext = null;
-  }
-}
-
-function exitCssFs() {
-  cssFsActive = false;
-  canvasPane.classList.remove('fullscreen');
-  document.body.classList.remove('has-fullscreen');
-  setFsIcon(false);
-  restoreModalHome();
-  setTimeout(fitToView, 60);
-}
-fsBtn.addEventListener('click', () => {
-  if (isNativeFs() || cssFsActive) {
-    if (isNativeFs()) document.exitFullscreen().catch(() => {});
-    if (cssFsActive) exitCssFs();
-    return;
-  }
-  if (canvasPane.requestFullscreen) {
-    canvasPane.requestFullscreen().then(() => {
-      setFsIcon(true);
-      setTimeout(fitToView, 80);
-    }).catch(() => enterCssFs());
-  } else {
-    enterCssFs();
-  }
-});
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement) {
-    setFsIcon(cssFsActive);
-    restoreModalHome();
-    setTimeout(fitToView, 60);
   }
 });
 

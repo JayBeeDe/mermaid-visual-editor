@@ -387,7 +387,15 @@ function buildEditorHtml(context, initialCode, options) {
     '    if (!s || !p) { setTimeout(attachDownloadHandlers, 100); }\n' +
     '  }\n' +
     '\n' +
-    '  // Inject a primary-styled "Save" button into the canvas toolbar. It is\n' +
+    '  var SAVE_ICONS = {\n' +
+    '    save: \'<path d="M4 4h12.5L20 7.5V20H4zM8 4v5h7V4M7.5 20v-6.5h9V20"/>\',\n' +
+    '    saved: \'<path d="M4 12.5l5.5 5.5L20 7"/>\',\n' +
+    '    failed: \'<path d="M5 5l14 14M19 5L5 19"/>\'\n' +
+    '  };\n' +
+    '  function setSaveIcon(btn, name) {\n' +
+    '    btn.innerHTML = \'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">\' + SAVE_ICONS[name] + \'</svg>\';\n' +
+    '  }\n' +
+    '  // Inject a "Save" button into the canvas toolbar. It is\n' +
     '  // always shown: with a source file Save overwrites that block; without\n' +
     '  // one the host opens a Save As dialog and creates a new .md/.mmd file,\n' +
     '  // then links this panel to it so subsequent saves overwrite that file.\n' +
@@ -401,30 +409,27 @@ function buildEditorHtml(context, initialCode, options) {
     '    btn.title = HAS_SOURCE\n' +
     '      ? "Save diagram back to source file  (⌘S / Ctrl+S)"\n' +
     '      : "Save diagram to a new file…  (⌘S / Ctrl+S)";\n' +
-    '    btn.textContent = HAS_SOURCE ? "Save" : "Save…";\n' +
-    '    btn.style.background = "var(--text-info, #175fa5)";\n' +
-    '    btn.style.color = "var(--bg, #fff)";\n' +
-    '    btn.style.borderColor = "var(--text-info, #175fa5)";\n' +
-    '    btn.style.fontWeight = "500";\n' +
+    '    setSaveIcon(btn, "save");\n' +
+    '    btn.setAttribute("aria-label", "Save");\n' +
     '    btn.addEventListener("click", function () {\n' +
     '      vscode.postMessage({ type: "saveBack" });\n' +
     '    });\n' +
     '    resetBtn.parentElement.insertBefore(btn, resetBtn);\n' +
     '  }\n' +
-    '  function flashSaveBtn(text) {\n' +
+    '  var saveIconTimer = null;\n' +
+    '  function flashSaveBtn(ok) {\n' +
     '    var btn = document.getElementById("vsx-save-btn");\n' +
     '    if (!btn) return;\n' +
-    '    var prev = btn.textContent;\n' +
-    '    btn.textContent = text || "Saved";\n' +
-    '    setTimeout(function () { if (btn.textContent === (text || "Saved")) btn.textContent = prev; }, 1100);\n' +
+    '    setSaveIcon(btn, ok ? "saved" : "failed");\n' +
+    '    clearTimeout(saveIconTimer);\n' +
+    '    saveIconTimer = setTimeout(function () { setSaveIcon(btn, "save"); }, 1100);\n' +
     '  }\n' +
-    '  // Once the host links us to a file, swap the button copy from "Save…"\n' +
-    '  // to "Save" so it no longer suggests another file picker.\n' +
+    '  // Once the host links us to a file, swap the tooltip so it no longer\n' +
+    '  // suggests another file picker.\n' +
     '  function markLinked() {\n' +
     '    HAS_SOURCE = true;\n' +
     '    var btn = document.getElementById("vsx-save-btn");\n' +
     '    if (!btn) return;\n' +
-    '    btn.textContent = "Save";\n' +
     '    btn.title = "Save diagram back to source file  (⌘S / Ctrl+S)";\n' +
     '  }\n' +
     '\n' +
@@ -453,7 +458,7 @@ function buildEditorHtml(context, initialCode, options) {
     '    } else if (msg.type === "linkedToSource") {\n' +
     '      markLinked();\n' +
     '    } else if (msg.type === "saveResult") {\n' +
-    '      flashSaveBtn(msg.ok ? "Saved" : "Failed");\n' +
+    '      flashSaveBtn(msg.ok);\n' +
     '    }\n' +
     '  });\n' +
     '\n' +
