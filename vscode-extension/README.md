@@ -107,7 +107,7 @@ On **Save**:
 
 | Action | How |
 | --- | --- |
-| Add a shape | Drag from the left palette onto the canvas or onto a subgraph. |
+| Add a shape | Drag from the palette in the canvas top bar onto the canvas or onto a subgraph. |
 | Connect two nodes | Drag from one node onto another. |
 | Edit label / style / members | Double-click the node, edge, or subgraph. |
 | Delete a node or edge | Hover + press `Delete` / `Backspace`, **or** double-click → red **Delete** button in the modal. |

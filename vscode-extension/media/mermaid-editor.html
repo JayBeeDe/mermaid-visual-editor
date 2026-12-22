@@ -104,10 +104,18 @@
   .header-actions .type-selector { gap: 6px; margin-left: 4px; }
   .header-actions .type-selector label { font-size: 12px; }
   .header-actions .type-selector select { padding: 3px 6px; font-size: 12px; }
-  /* The canvas toolbar wraps onto a second row in narrow panels. */
-  .canvas-pane > .pane-header { gap: 8px; }
+  /* Canvas top bar: the toolbar floats right and the palette flows around it,
+     starting on the same row. */
+  .canvas-pane > .pane-header {
+    display: block;
+    padding: 8px 14px 6px;
+    /* Never let the bar squeeze the canvas out of a small panel. */
+    max-height: 40%;
+    overflow-y: auto;
+  }
   .canvas-pane > .pane-header > .header-actions {
-    flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; min-width: 0;
+    float: right; max-width: 100%; margin: 0 0 0 14px;
+    flex-wrap: wrap; justify-content: flex-end; row-gap: 4px;
   }
   select {
     background: var(--bg);
@@ -121,15 +129,13 @@
   }
   select:hover { border-color: var(--border-hover); }
 
-  /* Layout: palette on the left, right side stacks canvas (big) and code (small).
+  /* Layout: canvas (big, with the palette in its top bar) above code (small).
      Sizes live in CSS custom properties so the splitter JS can adjust them and
      so hiding/showing a pane is just toggling a class. */
   .workspace {
-    --palette-w: 220px;
-    --split-w: 8px;
     flex: 1;
     display: grid;
-    grid-template-columns: var(--palette-w) var(--split-w) 1fr;
+    grid-template-columns: minmax(0, 1fr);
     /* Explicit single row sized to fill the flex height — without this the
        implicit row sizes to content (~200px code-pane), the right-col gets no
        definite height, and its 1fr canvas track collapses to 0px. */
@@ -139,16 +145,11 @@
     min-height: 0;
     position: relative;
   }
-  /* Explicit grid placement — when palette is hidden the first two tracks
-     collapse to 0; without this the right-col auto-places into the empty
-     first track and renders 0px wide. */
-  .workspace > .pane.palette-pane { grid-column: 1; }
-  .workspace > .splitter-v        { grid-column: 2; }
-  .workspace > .right-col         { grid-column: 3; }
   .right-col {
     --code-h: 200px;
     --split-h: 8px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr var(--split-h) var(--code-h);
     gap: 0;
     min-height: 0;
@@ -159,44 +160,34 @@
   .right-col > .pane.code-pane   { grid-row: 3; }
 
   /* Splitters (drag-to-resize handles between panes) */
-  .splitter-v, .splitter-h {
+  .splitter-h {
     background: transparent;
     position: relative;
     z-index: 5;
     flex-shrink: 0;
   }
-  .splitter-v { cursor: col-resize; }
   .splitter-h { cursor: row-resize; }
-  .splitter-v::before, .splitter-h::before {
+  .splitter-h::before {
     content: '';
     position: absolute;
     background: var(--border);
     border-radius: 2px;
     transition: background 0.12s;
   }
-  .splitter-v::before {
-    top: 12px; bottom: 12px;
-    left: 50%; width: 2px;
-    transform: translateX(-50%);
-  }
   .splitter-h::before {
     left: 12px; right: 12px;
     top: 50%; height: 2px;
     transform: translateY(-50%);
   }
-  .splitter-v:hover::before, .splitter-h:hover::before,
-  .splitter-v.dragging::before, .splitter-h.dragging::before {
+  .splitter-h:hover::before,
+  .splitter-h.dragging::before {
     background: var(--border-active);
   }
   body.splitter-dragging { user-select: none; }
-  body.splitter-dragging.dragging-col, body.splitter-dragging.dragging-col * { cursor: col-resize !important; }
   body.splitter-dragging.dragging-row, body.splitter-dragging.dragging-row * { cursor: row-resize !important; }
 
   /* Hidden-pane states: collapse the column/row, hide the pane + splitter,
      and surface a thin restore strip the user can click to bring it back. */
-  .workspace.palette-hidden { grid-template-columns: 0 0 1fr; }
-  .workspace.palette-hidden > .pane.palette-pane,
-  .workspace.palette-hidden > .splitter-v { display: none; }
   .right-col.code-hidden { grid-template-rows: 1fr 0 0; }
   .right-col.code-hidden > .pane.code-pane,
   .right-col.code-hidden > .splitter-h { display: none; }
@@ -221,16 +212,6 @@
     color: var(--text-primary);
     border-color: var(--border-active);
   }
-  .restore-strip-v {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    border-radius: var(--radius-md);
-    padding: 12px 4px;
-    top: 10px;
-    bottom: 10px;
-    left: 10px;
-    width: 18px;
-  }
   .restore-strip-h {
     border-radius: var(--radius-md);
     padding: 4px 14px;
@@ -239,7 +220,6 @@
     bottom: 4px;
     height: 18px;
   }
-  .workspace.palette-hidden > .restore-strip-v { display: flex; }
   .right-col.code-hidden > .restore-strip-h { display: flex; }
 
   /* Pane header hide button — small, unobtrusive */
@@ -264,31 +244,34 @@
     flex-shrink: 0;
   }
 
-  /* Palette */
-  .palette-body { flex: 1; overflow-y: auto; padding: 10px; }
-  .palette-group { margin-bottom: 14px; }
+  /* Palette: inline content of the canvas top bar, so it wraps around the
+     floated toolbar. */
+  .palette-group { display: inline; margin-right: 10px; }
+  /* Keeps a group title on the same line as its first item. */
+  .palette-group-head { white-space: nowrap; }
   .palette-group-title {
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--text-tertiary);
-    margin-bottom: 6px;
-    padding-left: 4px;
+    margin-right: 6px;
+    vertical-align: middle;
   }
   .palette-item {
     background: var(--bg-secondary);
     border: 0.5px solid var(--border);
     border-radius: var(--radius-md);
-    padding: 6px 10px;
-    margin-bottom: 4px;
+    padding: 3px 8px;
     font-size: 12px;
+    white-space: nowrap;
     cursor: grab;
     user-select: none;
     transition: border-color 0.1s, background 0.1s;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
+    margin: 2px 4px 2px 0;
+    vertical-align: middle;
   }
   .palette-item:hover { border-color: var(--border-active); background: var(--bg); }
   .palette-item:active { cursor: grabbing; }
@@ -305,6 +288,9 @@
   .palette-item-icon { color: var(--text-tertiary); font-family: var(--font-mono); font-size: 11px; flex-shrink: 0; }
 
   /* Canvas */
+  /* Over the canvas, not in the toolbar: its changing text would otherwise
+     make the palette rewrap on every render. */
+  #status { position: absolute; top: 8px; left: 14px; z-index: 1; pointer-events: none; }
   .canvas-wrap {
     flex: 1;
     position: relative;
@@ -354,16 +340,12 @@
     border-radius: 0;
     border: none;
   }
-  body.has-fullscreen .workspace > .pane.palette-pane,
-  body.has-fullscreen .workspace > .splitter-v,
-  body.has-fullscreen .workspace > .restore-strip,
   body.has-fullscreen .right-col > .pane.code-pane,
   body.has-fullscreen .right-col > .splitter-h,
   body.has-fullscreen .right-col > .restore-strip {
     display: none !important;
   }
   body.has-fullscreen .workspace {
-    grid-template-columns: 1fr;
     padding: 0;
     gap: 0;
   }
@@ -600,11 +582,6 @@
   .header-actions { display: flex; gap: 4px; align-items: center; }
   .status { font-size: 11px; color: var(--text-tertiary); margin-right: 4px; }
 
-  @media (max-width: 880px) {
-    .workspace { grid-template-columns: 1fr; grid-template-rows: 180px auto 1fr; }
-    .splitter-v { display: none; }
-  }
-
   /* Edit modal */
   .modal-backdrop {
     position: fixed; inset: 0;
@@ -775,25 +752,10 @@
 
 <div class="app">
   <div class="workspace" id="workspace">
-    <div class="pane palette-pane">
-      <div class="pane-header">
-        <span>Palette</span>
-        <div class="header-actions">
-          <span class="status">drag onto canvas</span>
-          <button class="icon-btn pane-hide-btn" id="hide-palette-btn" title="Hide palette">−</button>
-        </div>
-      </div>
-      <div class="palette-body" id="palette"></div>
-    </div>
-
-    <div class="splitter-v" id="splitter-v" title="Drag to resize palette"></div>
-
     <div class="right-col" id="right-col">
       <div class="pane canvas-pane">
         <div class="pane-header">
-          <span title="Drag to canvas/subgraph · drag between nodes · double-click to rename">Canvas</span>
           <div class="header-actions">
-            <span class="status" id="status"></span>
             <button class="icon-btn" id="undo-btn" title="Undo  (⌘Z / Ctrl+Z)" aria-label="Undo" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
             <button class="icon-btn" id="redo-btn" title="Redo  (⇧⌘Z / Ctrl+Y)" aria-label="Redo" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
             <button class="icon-btn" id="hand-btn" title="Pan tool — click and drag to move the canvas" aria-label="Pan tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 15V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0v6M17 11.5V8a1.5 1.5 0 0 1 3 0v6.5a6.5 6.5 0 0 1-6.5 6.5h-1.3a6 6 0 0 1-4.9-2.5l-3.6-4.7a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg></button>
@@ -825,9 +787,11 @@
               <a class="icon-btn" href="https://mermaid.js.org/intro/" target="_blank" rel="noopener">Docs <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
             </div>
           </div>
+          <div id="palette"></div>
         </div>
         <div class="canvas-wrap" id="canvas-wrap">
           <div class="canvas-inner" id="output"></div>
+          <span class="status" id="status"></span>
         </div>
       </div>
 
@@ -847,7 +811,6 @@
       <div class="restore-strip restore-strip-h" id="show-code-strip" title="Show code panel">Show code <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></div>
     </div>
 
-    <div class="restore-strip restore-strip-v" id="show-palette-strip" title="Show palette">Show palette <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></div>
   </div>
 </div>
 
@@ -7100,10 +7063,13 @@ function renderPalette(typeKey) {
     const groupEl = document.createElement('div');
     groupEl.className = 'palette-group';
 
-    const titleEl = document.createElement('div');
+    const headEl = document.createElement('span');
+    headEl.className = 'palette-group-head';
+    const titleEl = document.createElement('span');
     titleEl.className = 'palette-group-title';
     titleEl.textContent = group.title;
-    groupEl.appendChild(titleEl);
+    headEl.appendChild(titleEl);
+    groupEl.appendChild(headEl);
 
     group.items.forEach((item, ii) => {
       const itemEl = document.createElement('div');
@@ -7143,7 +7109,7 @@ function renderPalette(typeKey) {
         });
       }
 
-      groupEl.appendChild(itemEl);
+      (ii === 0 ? headEl : groupEl).appendChild(itemEl);
     });
 
     paletteEl.appendChild(groupEl);
@@ -7606,51 +7572,17 @@ document.addEventListener('fullscreenchange', () => {
 // thin restore strip the user can click to bring it back.
 // ============================================================================
 (function setupPaneControls() {
-  const workspace = document.getElementById('workspace');
   const rightCol  = document.getElementById('right-col');
-  const splitV    = document.getElementById('splitter-v');
   const splitH    = document.getElementById('splitter-h');
-  const hidePalBtn  = document.getElementById('hide-palette-btn');
   const hideCodeBtn = document.getElementById('hide-code-btn');
-  const showPalStrip  = document.getElementById('show-palette-strip');
   const showCodeStrip = document.getElementById('show-code-strip');
 
-  const PALETTE_MIN = 140;
-  const PALETTE_MAX_PAD = 240; // keep at least this much for the right column
   const CODE_MIN = 60;
   const CODE_MAX_PAD = 140;    // keep at least this much for the canvas
 
   function refitSoon() {
     if (typeof fitToView === 'function') setTimeout(fitToView, 30);
   }
-
-  // --- Splitter: palette | right-col (vertical bar, drag horizontally) -----
-  splitV.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    if (workspace.classList.contains('palette-hidden')) return;
-    const rect = workspace.getBoundingClientRect();
-    const startX = e.clientX;
-    const startW = parseFloat(getComputedStyle(workspace).getPropertyValue('--palette-w')) || 220;
-    const splitW = parseFloat(getComputedStyle(workspace).getPropertyValue('--split-w')) || 8;
-    const maxW = Math.max(PALETTE_MIN, rect.width - splitW - PALETTE_MAX_PAD);
-    splitV.classList.add('dragging');
-    document.body.classList.add('splitter-dragging', 'dragging-col');
-    function onMove(ev) {
-      const dx = ev.clientX - startX;
-      const next = Math.max(PALETTE_MIN, Math.min(maxW, startW + dx));
-      workspace.style.setProperty('--palette-w', next + 'px');
-    }
-    function onUp() {
-      splitV.classList.remove('dragging');
-      document.body.classList.remove('splitter-dragging', 'dragging-col');
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      refitSoon();
-    }
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  });
 
   // --- Splitter: canvas | code (horizontal bar, drag vertically) -----------
   splitH.addEventListener('mousedown', (e) => {
@@ -7679,16 +7611,6 @@ document.addEventListener('fullscreenchange', () => {
     }
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-  });
-
-  // --- Hide / show palette -------------------------------------------------
-  hidePalBtn.addEventListener('click', () => {
-    workspace.classList.add('palette-hidden');
-    refitSoon();
-  });
-  showPalStrip.addEventListener('click', () => {
-    workspace.classList.remove('palette-hidden');
-    refitSoon();
   });
 
   // --- Hide / show code ----------------------------------------------------
