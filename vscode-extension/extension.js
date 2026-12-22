@@ -179,7 +179,7 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '  // then links this panel to it so subsequent saves overwrite that file.\n' +
     '  function insertSaveButton() {\n' +
     '    if (document.getElementById("vsx-save-btn")) return;\n' +
-    '    var nextBtn = document.getElementById("download-svg-btn");\n' +
+    '    var nextBtn = document.getElementById("download-png-btn");\n' +
     '    if (!nextBtn || !nextBtn.parentElement) { setTimeout(insertSaveButton, 100); return; }\n' +
     '    var btn = document.createElement("button");\n' +
     '    btn.id = "vsx-save-btn";\n' +

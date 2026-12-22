@@ -77,7 +77,7 @@ All in a webview, fully offline, with no telemetry.
 | Undo / Redo | `Cmd/Ctrl+Z` / `Cmd+Shift+Z` / `Ctrl+Y`, or the toolbar `↶ ↷` buttons. |
 | Pan / Zoom | Mouse wheel zoom (trackpad pinch supported), `-` / `+` buttons (10% steps), editable zoom percentage (20% to 400%), pan tool button or `Space`+drag, `Fit` / `Center` toolbar buttons. |
 | Save back to source | `Cmd/Ctrl+S` or the toolbar's Save icon. |
-| Export SVG / PNG | Toolbar **SVG** / **PNG** buttons. |
+| Export SVG / PNG | Toolbar **Save as PNG** / **Save as SVG** buttons. |
 | Type the code directly | The bottom panel is a live textarea — type Mermaid syntax and the canvas updates. |
 
 ## Save and Save As
@@ -91,7 +91,7 @@ Default filenames for Save As come from the diagram's `title:`, falling back to 
 
 ## SVG / PNG export
 
-The SVG and PNG download icons in the canvas toolbar export the diagram via VSCode's native save dialog. Default filenames combine the source file's basename with the diagram title (e.g. `login-Auth-Flow.svg`).
+The **Save as PNG** and **Save as SVG** icons in the canvas toolbar export the diagram via VSCode's native save dialog. Default filenames combine the source file's basename with the diagram title (e.g. `login-Auth-Flow.svg`).
 
 ## Supported diagram families
 

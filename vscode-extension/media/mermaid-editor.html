@@ -98,21 +98,24 @@
     font-size: 14px;
   }
   .app { height: 100vh; display: flex; flex-direction: column; }
-  .type-selector { display: flex; align-items: center; gap: 8px; }
-  /* In the canvas toolbar: sized like the buttons around it. */
-  .header-actions .type-selector { gap: 6px; margin-left: 4px; }
-  .header-actions .type-selector select { padding: 3px 6px; font-size: 12px; }
-  /* Canvas top bar: the toolbar floats right and the palette flows around it,
-     starting on the same row. */
+  /* Canvas top bar: file, history and diagram type on the left, then the
+     palette of that type; view tools and documentation float right. The palette
+     wraps around them, starting on the same row. */
   .canvas-pane > .pane-header {
     padding: 8px 14px 6px;
     /* Never let the bar squeeze the canvas out of a small panel. */
     max-height: 40%;
     overflow-y: auto;
   }
-  .canvas-pane > .pane-header > .header-actions {
-    float: right; max-width: 100%; margin: 0 0 0 14px;
-    flex-wrap: wrap; justify-content: flex-end; row-gap: 4px;
+  .toolbar-left, .toolbar-right { max-width: 100%; flex-wrap: wrap; row-gap: 4px; }
+  .header-actions.toolbar-left { display: inline-flex; vertical-align: middle; margin: 2px 6px 2px 0; }
+  .toolbar-right { float: right; justify-content: flex-end; margin: 2px 0 2px 14px; }
+  .toolbar-left select { padding: 3px 6px; font-size: 12px; }
+  .toolbar-sep {
+    flex: none;
+    width: 1px; height: 16px;
+    margin: 0 4px;
+    background: var(--accent, var(--text-info));
   }
   select {
     background: var(--bg);
@@ -236,8 +239,9 @@
     flex-shrink: 0;
   }
 
-  /* Palette: inline content of the canvas top bar, so it wraps around the
-     floated toolbar. */
+  /* Palette: inline content of the canvas top bar, right after the diagram
+     type, wrapping around the floated tools. */
+  #palette { display: inline; }
   .palette-group { display: inline; margin-right: 10px; }
   .palette-item {
     border: 0.5px solid transparent;
@@ -731,34 +735,40 @@
     <div class="right-col" id="right-col">
       <div class="pane canvas-pane">
         <div class="pane-header">
-          <div class="header-actions">
-            <button class="icon-btn" id="undo-btn" title="Undo  (⌘Z / Ctrl+Z)" aria-label="Undo" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-            <button class="icon-btn" id="redo-btn" title="Redo  (⇧⌘Z / Ctrl+Y)" aria-label="Redo" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
-            <button class="icon-btn" id="hand-btn" title="Pan tool — click and drag to move the canvas" aria-label="Pan tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 15V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0v6M17 11.5V8a1.5 1.5 0 0 1 3 0v6.5a6.5 6.5 0 0 1-6.5 6.5h-1.3a6 6 0 0 1-4.9-2.5l-3.6-4.7a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg></button>
+          <!-- Floated, so it comes first for the rest to flow around it. -->
+          <div class="header-actions toolbar-right">
+            <button class="icon-btn" id="center-btn" title="Center diagram" aria-label="Center diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2.5V7M12 17v4.5M2.5 12H7M17 12h4.5"/></svg></button>
+            <span class="toolbar-sep" aria-hidden="true"></span>
             <button class="icon-btn" id="zoom-out-btn" title="Zoom out" aria-label="Zoom out"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
             <input type="text" class="zoom-input" id="zoom-level" value="100" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" title="Zoom level (20% to 400%)" aria-label="Zoom level, in percent"><span class="zoom-unit" aria-hidden="true">%</span>
             <button class="icon-btn" id="zoom-in-btn" title="Zoom in" aria-label="Zoom in"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
             <button class="icon-btn" id="fit-btn" title="Fit to view" aria-label="Fit to view"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><rect x="7.5" y="8.5" width="9" height="7" fill="currentColor"/></svg></button>
-            <button class="icon-btn" id="center-btn" title="Center diagram" aria-label="Center diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2.5V7M12 17v4.5M2.5 12H7M17 12h4.5"/></svg></button>
-            <button class="icon-btn" id="download-svg-btn" title="Download SVG" aria-label="Download SVG"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="14" width="5" height="5"/><rect x="14" y="3" width="5" height="5"/><path d="M4.5 14c0-5 3.5-8.5 9.5-8.5"/><path d="M18 12v9M14.5 17.5l3.5 3.5 3.5-3.5"/></svg></button>
-            <button class="icon-btn" id="download-png-btn" title="Download PNG" aria-label="Download PNG"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H3V4h18v5M3 15.5l5-5 4.5 4.5"/><circle cx="15.5" cy="8.5" r="1"/><path d="M18 12v9M14.5 17.5l3.5 3.5 3.5-3.5"/></svg></button>
-            <div class="type-selector">
-              <select id="type" title="Diagram type" aria-label="Diagram type">
-                <option value="flowchart">Flowchart</option>
-                <option value="sequence">Sequence</option>
-                <option value="class">Class</option>
-                <option value="state">State</option>
-                <option value="er">Entity-Relationship</option>
-                <option value="gantt">Gantt</option>
-                <option value="pie">Pie chart</option>
-                <option value="journey">User journey</option>
-                <option value="mindmap">Mindmap</option>
-                <option value="gitgraph">Git graph</option>
-                <option value="timeline">Timeline</option>
-                <option value="quadrant">Quadrant</option>
-              </select>
-              <a class="icon-btn" id="docs-link" href="https://mermaid.js.org/intro/" target="_blank" rel="noopener" title="Mermaid documentation" aria-label="Mermaid documentation"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/></svg></a>
-            </div>
+            <span class="toolbar-sep" aria-hidden="true"></span>
+            <a class="icon-btn" id="docs-link" href="https://mermaid.js.org/intro/" target="_blank" rel="noopener" title="Mermaid documentation" aria-label="Mermaid documentation"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/></svg></a>
+          </div>
+          <!-- In VS Code, extension.js adds the Save button at the start. -->
+          <div class="header-actions toolbar-left">
+            <button class="icon-btn" id="download-png-btn" title="Save as PNG" aria-label="Save as PNG"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H3V4h18v5M3 15.5l5-5 4.5 4.5"/><circle cx="15.5" cy="8.5" r="1"/><path d="M18 12v9M14.5 17.5l3.5 3.5 3.5-3.5"/></svg></button>
+            <button class="icon-btn" id="download-svg-btn" title="Save as SVG" aria-label="Save as SVG"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="14" width="5" height="5"/><rect x="14" y="3" width="5" height="5"/><path d="M4.5 14c0-5 3.5-8.5 9.5-8.5"/><path d="M18 12v9M14.5 17.5l3.5 3.5 3.5-3.5"/></svg></button>
+            <span class="toolbar-sep" aria-hidden="true"></span>
+            <button class="icon-btn" id="undo-btn" title="Undo  (⌘Z / Ctrl+Z)" aria-label="Undo" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+            <button class="icon-btn" id="redo-btn" title="Redo  (⇧⌘Z / Ctrl+Y)" aria-label="Redo" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+            <button class="icon-btn" id="hand-btn" title="Pan tool — click and drag to move the canvas" aria-label="Pan tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 15V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0v6M17 11.5V8a1.5 1.5 0 0 1 3 0v6.5a6.5 6.5 0 0 1-6.5 6.5h-1.3a6 6 0 0 1-4.9-2.5l-3.6-4.7a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg></button>
+            <span class="toolbar-sep" aria-hidden="true"></span>
+            <select id="type" title="Diagram type" aria-label="Diagram type">
+              <option value="flowchart">Flowchart</option>
+              <option value="sequence">Sequence</option>
+              <option value="class">Class</option>
+              <option value="state">State</option>
+              <option value="er">Entity-Relationship</option>
+              <option value="gantt">Gantt</option>
+              <option value="pie">Pie chart</option>
+              <option value="journey">User journey</option>
+              <option value="mindmap">Mindmap</option>
+              <option value="gitgraph">Git graph</option>
+              <option value="timeline">Timeline</option>
+              <option value="quadrant">Quadrant</option>
+            </select>
           </div>
           <div id="palette"></div>
         </div>
