@@ -223,6 +223,16 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '    }, true);\n' +
     '  }\n' +
     '\n' +
+    '  // confirm() is blocked in webviews: ask the host for a native dialog.\n' +
+    '  var pendingConfirms = {};\n' +
+    '  var nextConfirmId = 1;\n' +
+    '  window.__vsxConfirm = function (message, detail, action) {\n' +
+    '    return new Promise(function (resolve) {\n' +
+    '      var id = nextConfirmId++;\n' +
+    '      pendingConfirms[id] = resolve;\n' +
+    '      vscode.postMessage({ type: "confirm", requestId: id, message: message, detail: detail, action: action });\n' +
+    '    });\n' +
+    '  };\n' +
     '  window.addEventListener("message", function (event) {\n' +
     '    var msg = event.data || {};\n' +
     '    var el = getCodeEl();\n' +
@@ -231,6 +241,10 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '      fire(el);\n' +
     '    } else if (msg.type === "getCode") {\n' +
     '      vscode.postMessage({ type: "codeResponse", code: el ? el.value : "", requestId: msg.requestId });\n' +
+    '    } else if (msg.type === "confirmResult") {\n' +
+    '      var resolveConfirm = pendingConfirms[msg.requestId];\n' +
+    '      delete pendingConfirms[msg.requestId];\n' +
+    '      if (resolveConfirm) resolveConfirm(!!msg.ok);\n' +
     '    } else if (msg.type === "linkedToSource") {\n' +
     '      markLinked();\n' +
     '    } else if (msg.type === "saveResult") {\n' +
@@ -300,6 +314,18 @@ function setupPanel(context, panel, initialCode, hasSource) {
       await handleSaveFile(msg, panel);
     } else if (msg.type === 'saveBack') {
       await saveBackToSource(panel);
+    } else if (msg.type === 'confirm') {
+      const action = String(msg.action);
+      const choice = await vscode.window.showWarningMessage(
+        String(msg.message),
+        { modal: true, detail: String(msg.detail || '') },
+        action
+      );
+      panel.webview.postMessage({
+        type: 'confirmResult',
+        requestId: msg.requestId,
+        ok: choice === action,
+      });
     } else if (msg.type === 'saveError') {
       vscode.window.showErrorMessage(
         'Mermaid export failed: ' + (msg.message || 'unknown error')

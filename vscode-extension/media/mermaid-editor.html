@@ -7237,16 +7237,33 @@ window.__vsxSyncTypeFromCode = function () {
   renderPalette(key);
 };
 
-typeSelect.addEventListener('change', () => {
-  const currentTemplate = DIAGRAM_TYPES[previousType]?.starter;
-  if (codeEl.value.trim() && codeEl.value.trim() !== currentTemplate.trim()) {
-    if (!confirm('Switch diagram type and replace current code with a template?')) {
+// Ask before an action that replaces the user's code. VS Code blocks confirm()
+// in webviews, so the host bridge provides __vsxConfirm (a native dialog).
+function confirmReplace(message, detail) {
+  if (typeof window.__vsxConfirm === 'function') {
+    return window.__vsxConfirm(message, detail, 'Replace');
+  }
+  return Promise.resolve(confirm(message + '\n\n' + detail));
+}
+
+typeSelect.addEventListener('change', async () => {
+  const next = typeSelect.value;
+  const code = codeEl.value.trim();
+  if (code && code !== DIAGRAM_TYPES[previousType].starter.trim()) {
+    const label = typeSelect.selectedOptions[0].textContent;
+    const ok = await confirmReplace(
+      `Replace your diagram with the ${label} example?`,
+      'Your current code will be replaced. You can get it back with Undo.'
+    );
+    if (!ok) {
       typeSelect.value = previousType;
       return;
     }
   }
-  previousType = typeSelect.value;
-  loadType(typeSelect.value);
+  _vsxFlushTypingTimer();
+  previousType = next;
+  loadType(next);
+  _vsxSnapshot();
 });
 
 // ============================================================================
@@ -7677,6 +7694,8 @@ function _vsxApplyValue(next) {
   codeEl.dispatchEvent(new Event('input', { bubbles: true }));
   _vsxLastSnapshot = next;
   _vsxApplyingHistory = false;
+  // Undoing a type switch brings back the other type's menu entry and palette.
+  if (detectTypeKey(next) !== previousType) window.__vsxSyncTypeFromCode();
   _vsxUpdateUndoBtns();
 }
 
