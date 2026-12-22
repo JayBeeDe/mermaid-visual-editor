@@ -486,17 +486,19 @@
   .edge-drag-overlay svg { width: 100%; height: 100%; }
 
   /* Code */
-  /* Buttons sit in a narrow column right of the code, so they take no height
-     and never cover the text or its scrollbar. */
-  .pane.code-pane { flex-direction: row; }
-  .code-actions { display: flex; flex-direction: column; gap: 2px; padding: 4px; }
+  /* The code fills the panel, so its scrollbar runs along the right edge. The
+     buttons float just left of it, over padding the text never enters. */
+  .pane.code-pane { position: relative; }
+  .code-actions {
+    position: absolute; top: 4px; right: 18px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
   .code-area {
     flex: 1;
-    min-width: 0;
     border: none;
     outline: none;
     resize: none;
-    padding: 12px 14px;
+    padding: 12px 52px 12px 14px;
     font-family: var(--font-mono);
     font-size: 12px;
     background: transparent;
