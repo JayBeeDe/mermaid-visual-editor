@@ -275,6 +275,8 @@
   }
   .palette-item:hover { border-color: var(--border-active); background: var(--bg); }
   .palette-item:active { cursor: grabbing; }
+  .palette-item.icon-only { padding: 3px 6px; color: var(--text-secondary); cursor: pointer; }
+  .palette-item.icon-only:hover { color: var(--text-primary); }
   .palette-item.dragging { opacity: 0.4; }
   .palette-item.connector { cursor: pointer; }
   .palette-item.connector.armed {
@@ -4278,6 +4280,21 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
 //   edge  - tries to fill in source/target from context
 //   block - multi-line wrapper (subgraph, alt, loop, ...)
 //   line  - generic single line, just appended
+//
+// iconOnly groups show no title, and their items show their NODE_ICONS drawing
+// alone, with the label as tooltip.
+const NODE_ICONS = {
+  box:        '<rect x="3" y="6" width="18" height="12"/>',
+  diamond:    '<path d="M12 3l9 9-9 9-9-9z"/>',
+  rounded:    '<rect x="3" y="6" width="18" height="12" rx="3.5"/>',
+  circle:     '<circle cx="12" cy="12" r="8.5"/>',
+  stadium:    '<rect x="2" y="7" width="20" height="10" rx="5"/>',
+  subroutine: '<path d="M3 6h18v12H3zM7 6v12M17 6v12"/>',
+  database:   '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6"/>',
+  hexagon:    '<path d="M7 5h10l4 7-4 7H7l-4-7z"/>',
+  branch:     '<circle cx="5" cy="12" r="2.5"/><path d="M7.5 12H20M10 12c4 0 3-6 10-6M10 12c4 0 3 6 10 6"/>',
+  cloud:      '<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.5A3.8 3.8 0 0 1 17.5 18.5z"/>',
+};
 const DIAGRAM_TYPES = {
   flowchart: {
     starter:
@@ -4287,15 +4304,15 @@ const DIAGRAM_TYPES = {
     B -->|No| D[Debug]
     D --> B`,
     groups: [
-      { title: 'Nodes', items: [
-        { label: 'Process box',     kind: 'node', shape: ['[', ']'],   icon: '[ ]' },
-        { label: 'Decision',        kind: 'node', shape: ['{', '}'],   icon: '{ }' },
-        { label: 'Rounded',         kind: 'node', shape: ['(', ')'],   icon: '( )' },
-        { label: 'Circle',          kind: 'node', shape: ['((', '))'], icon: '(( ))' },
-        { label: 'Stadium',         kind: 'node', shape: ['([', '])'], icon: '([ ])' },
-        { label: 'Subroutine',      kind: 'node', shape: ['[[', ']]'], icon: '[[ ]]' },
-        { label: 'Database',        kind: 'node', shape: ['[(', ')]'], icon: '[( )]' },
-        { label: 'Hexagon',         kind: 'node', shape: ['{{', '}}'], icon: '{{ }}' },
+      { title: 'Nodes', iconOnly: true, items: [
+        { label: 'Process box',     kind: 'node', shape: ['[', ']'],   svg: 'box' },
+        { label: 'Decision',        kind: 'node', shape: ['{', '}'],   svg: 'diamond' },
+        { label: 'Rounded',         kind: 'node', shape: ['(', ')'],   svg: 'rounded' },
+        { label: 'Circle',          kind: 'node', shape: ['((', '))'], svg: 'circle' },
+        { label: 'Stadium',         kind: 'node', shape: ['([', '])'], svg: 'stadium' },
+        { label: 'Subroutine',      kind: 'node', shape: ['[[', ']]'], svg: 'subroutine' },
+        { label: 'Database',        kind: 'node', shape: ['[(', ')]'], svg: 'database' },
+        { label: 'Hexagon',         kind: 'node', shape: ['{{', '}}'], svg: 'hexagon' },
       ]},
       { title: 'Edges', items: [
         { label: 'Arrow',           kind: 'line', connector: true, snippet: 'A --> B',           icon: '-->' },
@@ -4517,12 +4534,12 @@ const DIAGRAM_TYPES = {
       Design
       Engineering`,
     groups: [
-      { title: 'Nodes', items: [
-        { label: 'Root (circle)',   kind: 'line', snippet: 'root((Title))',           icon: '(( ))' },
-        { label: 'Branch',          kind: 'line', snippet: 'Branch label',            icon: '·' },
-        { label: 'Square node',     kind: 'line', snippet: '[Square]',                icon: '[ ]' },
-        { label: 'Rounded',         kind: 'line', snippet: '(Rounded)',               icon: '( )' },
-        { label: 'Cloud',           kind: 'line', snippet: ')Cloud(',                 icon: ')(' },
+      { title: 'Nodes', iconOnly: true, items: [
+        { label: 'Root (circle)',   kind: 'line', snippet: 'root((Title))',           svg: 'circle' },
+        { label: 'Branch',          kind: 'line', snippet: 'Branch label',            svg: 'branch' },
+        { label: 'Square node',     kind: 'line', snippet: '[Square]',                svg: 'box' },
+        { label: 'Rounded',         kind: 'line', snippet: '(Rounded)',               svg: 'rounded' },
+        { label: 'Cloud',           kind: 'line', snippet: ')Cloud(',                 svg: 'cloud' },
       ]},
     ],
   },
@@ -7065,10 +7082,12 @@ function renderPalette(typeKey) {
 
     const headEl = document.createElement('span');
     headEl.className = 'palette-group-head';
-    const titleEl = document.createElement('span');
-    titleEl.className = 'palette-group-title';
-    titleEl.textContent = group.title;
-    headEl.appendChild(titleEl);
+    if (!group.iconOnly) {
+      const titleEl = document.createElement('span');
+      titleEl.className = 'palette-group-title';
+      titleEl.textContent = group.title;
+      headEl.appendChild(titleEl);
+    }
     groupEl.appendChild(headEl);
 
     group.items.forEach((item, ii) => {
@@ -7082,16 +7101,24 @@ function renderPalette(typeKey) {
         ? 'Click to arm; drag between nodes to connect'
         : 'Drag onto canvas or click to append';
 
-      const labelEl = document.createElement('span');
-      labelEl.className = 'palette-item-label';
-      labelEl.textContent = item.label;
+      if (group.iconOnly) {
+        itemEl.classList.add('icon-only');
+        itemEl.title = `${item.label} — ${itemEl.title.toLowerCase()}`;
+        itemEl.setAttribute('role', 'button');
+        itemEl.setAttribute('aria-label', item.label);
+        itemEl.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + NODE_ICONS[item.svg] + '</svg>';
+      } else {
+        const labelEl = document.createElement('span');
+        labelEl.className = 'palette-item-label';
+        labelEl.textContent = item.label;
 
-      const iconEl = document.createElement('span');
-      iconEl.className = 'palette-item-icon';
-      iconEl.textContent = item.icon || '';
+        const iconEl = document.createElement('span');
+        iconEl.className = 'palette-item-icon';
+        iconEl.textContent = item.icon || '';
 
-      itemEl.appendChild(labelEl);
-      itemEl.appendChild(iconEl);
+        itemEl.appendChild(labelEl);
+        itemEl.appendChild(iconEl);
+      }
 
       if (isConnector) {
         itemEl.addEventListener('click', () => armConnector(item, itemEl));
