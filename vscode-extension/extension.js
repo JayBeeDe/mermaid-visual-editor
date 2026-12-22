@@ -179,8 +179,8 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '  // then links this panel to it so subsequent saves overwrite that file.\n' +
     '  function insertSaveButton() {\n' +
     '    if (document.getElementById("vsx-save-btn")) return;\n' +
-    '    var resetBtn = document.getElementById("reset-btn");\n' +
-    '    if (!resetBtn || !resetBtn.parentElement) { setTimeout(insertSaveButton, 100); return; }\n' +
+    '    var nextBtn = document.getElementById("download-svg-btn");\n' +
+    '    if (!nextBtn || !nextBtn.parentElement) { setTimeout(insertSaveButton, 100); return; }\n' +
     '    var btn = document.createElement("button");\n' +
     '    btn.id = "vsx-save-btn";\n' +
     '    btn.className = "icon-btn";\n' +
@@ -192,7 +192,7 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '    btn.addEventListener("click", function () {\n' +
     '      vscode.postMessage({ type: "saveBack" });\n' +
     '    });\n' +
-    '    resetBtn.parentElement.insertBefore(btn, resetBtn);\n' +
+    '    nextBtn.parentElement.insertBefore(btn, nextBtn);\n' +
     '  }\n' +
     '  var saveIconTimer = null;\n' +
     '  function flashSaveBtn(ok) {\n' +
