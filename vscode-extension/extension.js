@@ -223,6 +223,14 @@ function buildEditorHtml(context, initialCode, hasSource) {
     '    }, true);\n' +
     '  }\n' +
     '\n' +
+    '  // VS Code sends clicked links to the system browser: stop the click before\n' +
+    '  // it sees it, and have the host open the page in the built-in browser.\n' +
+    '  var docsLink = document.getElementById("docs-link");\n' +
+    '  if (docsLink) docsLink.addEventListener("click", function (e) {\n' +
+    '    e.preventDefault(); e.stopPropagation();\n' +
+    '    vscode.postMessage({ type: "openDocs", url: docsLink.href });\n' +
+    '  });\n' +
+    '\n' +
     '  // confirm() is blocked in webviews: ask the host for a native dialog.\n' +
     '  var pendingConfirms = {};\n' +
     '  var nextConfirmId = 1;\n' +
@@ -297,6 +305,18 @@ function createPanel(context) {
   return setupPanel(context, panel, null, false);
 }
 
+// simpleBrowser.show opens VS Code's integrated browser, or the older Simple
+// Browser tab in versions without it. If it is disabled, fall back to the
+// system browser.
+async function openInBuiltInBrowser(url) {
+  if (!url.startsWith('https://')) return;
+  try {
+    await vscode.commands.executeCommand('simpleBrowser.show', url);
+  } catch (_) {
+    await vscode.env.openExternal(vscode.Uri.parse(url));
+  }
+}
+
 // Wire the editor webview into a panel, whether we created it ourselves
 // (createPanel) or VS Code handed it to us as a custom editor.
 function setupPanel(context, panel, initialCode, hasSource) {
@@ -326,6 +346,8 @@ function setupPanel(context, panel, initialCode, hasSource) {
         requestId: msg.requestId,
         ok: choice === action,
       });
+    } else if (msg.type === 'openDocs') {
+      await openInBuiltInBrowser(String(msg.url));
     } else if (msg.type === 'saveError') {
       vscode.window.showErrorMessage(
         'Mermaid export failed: ' + (msg.message || 'unknown error')
