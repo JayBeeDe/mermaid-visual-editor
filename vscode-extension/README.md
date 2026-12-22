@@ -75,7 +75,7 @@ All in a webview, fully offline, with no telemetry.
 | Edit label / style / members | Double-click the node, edge, or subgraph. |
 | Delete a node or edge | Hover + press `Delete` / `Backspace`, **or** double-click → red **Delete** button in the modal. |
 | Undo / Redo | `Cmd/Ctrl+Z` / `Cmd+Shift+Z` / `Ctrl+Y`, or the toolbar `↶ ↷` buttons. |
-| Pan / Zoom | Mouse wheel zoom (trackpad pinch supported), pan tool button or `Space`+drag, `Fit` / `Center` toolbar buttons. |
+| Pan / Zoom | Mouse wheel zoom (trackpad pinch supported), `-` / `+` buttons (10% steps), editable zoom percentage (20% to 400%), pan tool button or `Space`+drag, `Fit` / `Center` toolbar buttons. |
 | Save back to source | `Cmd/Ctrl+S` or the toolbar's Save icon. |
 | Export SVG / PNG | Toolbar **SVG** / **PNG** buttons. |
 | Type the code directly | The bottom panel is a live textarea — type Mermaid syntax and the canvas updates. |

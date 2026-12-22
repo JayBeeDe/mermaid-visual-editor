@@ -543,6 +543,20 @@
   }
   .header-actions { display: flex; gap: 4px; align-items: center; }
   .status { font-size: 11px; color: var(--text-tertiary); margin-right: 4px; }
+  .zoom-unit { font-size: 11px; color: var(--text-secondary); }
+  .zoom-input {
+    width: 36px;
+    padding: 3px 4px;
+    text-align: center;
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--text-secondary);
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .zoom-input:hover { border-color: var(--border-hover); }
+  .zoom-input:focus { outline: none; border-color: var(--border-active); color: var(--text-primary); }
 
   /* Edit modal */
   .modal-backdrop {
@@ -722,7 +736,7 @@
             <button class="icon-btn" id="redo-btn" title="Redo  (⇧⌘Z / Ctrl+Y)" aria-label="Redo" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
             <button class="icon-btn" id="hand-btn" title="Pan tool — click and drag to move the canvas" aria-label="Pan tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 15V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0v6M17 11.5V8a1.5 1.5 0 0 1 3 0v6.5a6.5 6.5 0 0 1-6.5 6.5h-1.3a6 6 0 0 1-4.9-2.5l-3.6-4.7a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg></button>
             <button class="icon-btn" id="zoom-out-btn" title="Zoom out" aria-label="Zoom out"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-            <span class="status" id="zoom-level" style="min-width:38px;text-align:center;">100%</span>
+            <input type="text" class="zoom-input" id="zoom-level" value="100" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" title="Zoom level (20% to 400%)" aria-label="Zoom level, in percent"><span class="zoom-unit" aria-hidden="true">%</span>
             <button class="icon-btn" id="zoom-in-btn" title="Zoom in" aria-label="Zoom in"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
             <button class="icon-btn" id="fit-btn" title="Fit to view" aria-label="Fit to view"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><rect x="7.5" y="8.5" width="9" height="7" fill="currentColor"/></svg></button>
             <button class="icon-btn" id="center-btn" title="Center diagram" aria-label="Center diagram"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2.5V7M12 17v4.5M2.5 12H7M17 12h4.5"/></svg></button>
@@ -7290,11 +7304,13 @@ let zoomScale = 1;
 let hasFittedOnce = false;
 let refitRequested = false; // next render frames the diagram (file loaded)
 let fitOwed = false;        // a fit was skipped while the canvas had no size
-const ZOOM_MIN = 0.2, ZOOM_MAX = 5, ZOOM_STEP = 1.2;
+const ZOOM_MIN = 0.2, ZOOM_MAX = 4;
+const ZOOM_STEP_PCT = 10; // -/+ buttons and Ctrl+-/+
 // Lower = slower/finer wheel & pinch zoom. 0.0025 ≈ ~10% per notch wheel
 // tick, and very gentle for high-resolution trackpad pinch events.
 const ZOOM_SENSITIVITY = 0.0025;
 const zoomLevelEl = document.getElementById('zoom-level');
+let zoomTyping = false;     // the zoom field holds a value not applied yet
 
 // Pan/zoom state: the inner is translated by (panX,panY) then scaled. We drive
 // everything with one transform so fit/center math is exact and predictable.
@@ -7327,11 +7343,13 @@ function applyTransform() {
     `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
 }
 
+function zoomPercent() { return Math.round(zoomScale * 100); }
+
 function applyZoom() {
   applyTransform();
-  if (zoomLevelEl) {
-    const pct = Math.round(zoomScale * 100) + '%';
-    if (zoomLevelEl.textContent !== pct) zoomLevelEl.textContent = pct;
+  if (!zoomTyping) {
+    const pct = String(zoomPercent());
+    if (zoomLevelEl.value !== pct) zoomLevelEl.value = pct;
   }
 }
 
@@ -7349,6 +7367,7 @@ function centerInView() {
 
 // Zoom keeping a screen point fixed (cursor for wheel, center for buttons).
 function setZoom(next, pivotClientX, pivotClientY) {
+  zoomTyping = false;
   const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
   if (Math.abs(clamped - zoomScale) < 1e-4) return;
   const rect = canvasWrap.getBoundingClientRect();
@@ -7364,9 +7383,54 @@ function setZoom(next, pivotClientX, pivotClientY) {
   applyZoom();
 }
 
-function zoomIn()  { setZoom(zoomScale * ZOOM_STEP); }
-function zoomOut() { setZoom(zoomScale / ZOOM_STEP); }
-function zoomReset() { zoomScale = 1; centerInView(); }
+// Go to the next multiple of 10% in that direction: 47% gives 50% or 40%, and
+// 50% gives 60% or 40%.
+function zoomIn() {
+  applyZoomInput();
+  setZoom((Math.floor(zoomPercent() / ZOOM_STEP_PCT) + 1) * ZOOM_STEP_PCT / 100);
+}
+function zoomOut() {
+  applyZoomInput();
+  setZoom((Math.ceil(zoomPercent() / ZOOM_STEP_PCT) - 1) * ZOOM_STEP_PCT / 100);
+}
+function zoomReset() { zoomTyping = false; zoomScale = 1; centerInView(); }
+
+// Zoom field: whole percents, kept within the limits by setZoom. Anything that
+// is not a number puts the current zoom back.
+function applyZoomInput() {
+  if (!zoomTyping) return;
+  const typed = /^\s*(\d+(?:[.,]\d+)?)\s*%?\s*$/.exec(zoomLevelEl.value);
+  if (typed) setZoom(Math.round(parseFloat(typed[1].replace(',', '.'))) / 100);
+  zoomTyping = false;
+  applyZoom();
+}
+zoomLevelEl.addEventListener('input', () => { zoomTyping = true; });
+zoomLevelEl.addEventListener('blur', applyZoomInput);
+// First click selects the whole value, ready to be typed over.
+zoomLevelEl.addEventListener('mousedown', (e) => {
+  if (document.activeElement === zoomLevelEl) return;
+  e.preventDefault();
+  zoomLevelEl.focus();
+  zoomLevelEl.select();
+});
+zoomLevelEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    applyZoomInput();
+    zoomLevelEl.blur();
+  } else if (e.key === 'Escape') {
+    zoomTyping = false;
+    applyZoom();
+    zoomLevelEl.blur();
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    applyZoomInput();
+    setZoom((zoomPercent() + (e.key === 'ArrowUp' ? 1 : -1)) / 100);
+    zoomLevelEl.select();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    e.stopPropagation(); // not the Space-to-pan shortcut
+  }
+});
 
 // Fit: scale so the whole diagram fills the canvas (with margin), then center.
 function fitToView() {
